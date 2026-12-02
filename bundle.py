@@ -38,10 +38,10 @@ def scheme_components():
     }
     licenses = [
         pdf_package / "LICENSE",
-        *(pdf_package / "cmaps").glob("LICENSE*"),
-        *(pdf_package / "standard_fonts").glob("LICENSE*"),
-        *(pdf_package / "wasm").glob("LICENSE*JBIG2"),
-        *(pdf_package / "wasm").glob("LICENSE*OPENJPEG"),
+        *sorted((pdf_package / "cmaps").glob("LICENSE*")),
+        *sorted((pdf_package / "standard_fonts").glob("LICENSE*")),
+        *sorted((pdf_package / "wasm").glob("LICENSE*JBIG2")),
+        *sorted((pdf_package / "wasm").glob("LICENSE*OPENJPEG")),
     ]
     notices = "\n\n".join(f"{path.relative_to(pdf_package)}\n{path.read_text(encoding='utf-8')}" for path in licenses)
     scheme_script = (SOURCE / "scheme-files.js").read_text(encoding="utf-8")
