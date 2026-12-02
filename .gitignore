@@ -1,0 +1,5 @@
+/dist/
+/node_modules/
+/windows/payload.html
+/.venv/
+__pycache__/

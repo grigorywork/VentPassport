@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "docx-preview": "0.3.7",
+    "docxtemplater": "3.71.1",
+    "exceljs": "4.4.0",
+    "jszip": "3.10.1",
+    "pdfjs-dist": "6.5.438",
+    "pizzip": "3.2.0"
+  }
+}

@@ -1,0 +1,4 @@
+*.pdf binary
+*.ttf binary
+*.syso binary
+fonts/roboto-license.txt -whitespace

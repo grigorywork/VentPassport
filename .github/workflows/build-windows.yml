@@ -1,0 +1,86 @@
+name: Build Windows application
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: windows/go.mod
+          cache: false
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          npm ci
+
+      - name: Build assets and Windows executable
+        run: |
+          python build_assets.py
+          python bundle.py
+          ./windows/build.sh
+
+      - name: Verify executable and prepare downloads
+        run: |
+          python - <<'PY'
+          import struct
+          from pathlib import Path
+
+          output = Path("dist")
+          executable = (output / "VentilationPassports.exe").read_bytes()
+          application = (output / "ventilation-passport.html").read_bytes()
+          pe_offset = struct.unpack_from("<I", executable, 0x3C)[0]
+          optional_header = pe_offset + 24
+          if executable[:2] != b"MZ" or executable[pe_offset:pe_offset + 4] != b"PE\0\0":
+              raise SystemExit("Executable has no valid PE signature")
+          if struct.unpack_from("<H", executable, pe_offset + 4)[0] != 0x8664:
+              raise SystemExit("Executable is not Windows x64")
+          if struct.unpack_from("<H", executable, optional_header)[0] != 0x20B:
+              raise SystemExit("Executable does not have a PE32+ optional header")
+          if struct.unpack_from("<H", executable, optional_header + 68)[0] != 2:
+              raise SystemExit("Executable is not marked as a Windows GUI application")
+          if not application or executable.count(application) != 1:
+              raise SystemExit("Executable does not contain the exact generated application HTML")
+          PY
+          test -s dist/ventilation-quick.xlsx
+          test -s dist/ventilation-batch.xlsx
+          if [ -f docs/ventilation-guide.pdf ]; then
+            cp docs/ventilation-guide.pdf dist/ventilation-guide.pdf
+          fi
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: VentilationPassports-Windows-x64
+          path: |
+            dist/VentilationPassports.exe
+            dist/ventilation-passport.html
+            dist/ventilation-quick.xlsx
+            dist/ventilation-batch.xlsx
+            dist/ventilation-guide.pdf
+          if-no-files-found: error

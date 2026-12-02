@@ -1,0 +1,1549 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Паспорта вентиляции</title>
+  <style>
+    /* ROBOTO_FONTS */
+    :root {
+      --background: #f3f6f7;
+      --paper: #fff;
+      --ink: #172d35;
+      --muted: #526870;
+      --line: #dce5e7;
+      --teal: #006c61;
+      --teal-light: #e3f3ef;
+      --red: #a22d36;
+      --red-light: #fbeef0;
+      --amber: #83550b;
+      --amber-light: #fff3dc;
+      --radius: 14px;
+      font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--background);
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    h1, h2, p { margin: 0; }
+    input, select, button { min-width: 0; }
+    :focus-visible { outline: 2px solid #007f75; outline-offset: 3px; }
+
+    .frame { width: min(1320px, calc(100% - 72px)); margin: 0 auto; }
+    .masthead { color: #e9f4f3; background: #153139; }
+    .masthead .frame {
+      display: flex;
+      min-height: 65px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; font-size: .79rem; letter-spacing: .12em; font-weight: 700; }
+    .brand-mark {
+      display: grid;
+      gap: 3px;
+      align-content: center;
+      justify-items: start;
+      width: 31px;
+      height: 31px;
+      padding: 6px;
+      background: #a9ead8;
+      border-radius: 7px;
+    }
+    .brand-mark i { width: 18px; height: 2px; background: #153139; border-radius: 3px; }
+    .brand-mark i:nth-child(2) { width: 13px; }
+    .brand-mark i:nth-child(3) { width: 8px; }
+
+    .actions, .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 39px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--paper);
+      color: var(--ink);
+      padding: 6px 13px;
+      font-weight: 600;
+      font-size: .88rem;
+      white-space: nowrap;
+    }
+    .button:hover { background: #edf4f4; }
+    .button.on-dark { background: #234048; border-color: #47656c; color: #f7fbfb; }
+    .button.on-dark:hover { background: #34545d; }
+    .button.primary { color: #fff; background: var(--teal); border-color: var(--teal); }
+    .button.primary:hover { background: #005950; }
+
+    main { padding: 36px 0 42px; }
+    .intro, .sheet-header, .sheet-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .intro { margin-bottom: 22px; }
+    h1 { font-size: clamp(2rem, 3.2vw, 3.2rem); letter-spacing: -.045em; font-weight: 725; line-height: 1.08; }
+    h2 { font-size: 1.14rem; letter-spacing: -.01em; }
+    .subheading { color: var(--muted); margin-top: 7px; }
+    .tolerance {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      background: var(--teal-light);
+      color: #055a50;
+      padding: 7px 12px;
+      border: 1px solid #c9e6de;
+      border-radius: 8px;
+      white-space: nowrap;
+      font-size: .84rem;
+    }
+    .tolerance strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+
+    .panel, .stat {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 2px 6px #19313a05;
+    }
+    .details { padding: 17px 19px 19px; margin-bottom: 14px; }
+    .fields { display: grid; grid-template-columns: 2fr 1.1fr 1fr 1.25fr; gap: 13px; margin-top: 12px; }
+    .fields label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: .87rem; font-weight: 600; }
+    .control {
+      width: 100%;
+      height: 38px;
+      padding: 5px 8px;
+      border: 1px solid #cfdcde;
+      border-radius: 7px;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: .9rem;
+    }
+    .control::placeholder { color: #667b83; opacity: 1; }
+    .control[aria-invalid="true"] { border-color: var(--red); }
+    .number { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 15px; }
+    .stat { min-width: 0; padding: 13px 15px; }
+    .stat h2 { font-size: .95rem; }
+    .stat-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+    .stat-heading span { font-size: .75rem; color: var(--muted); }
+    .stat-content { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .stat-value { display: block; font-size: clamp(.94rem, 1.33vw, 1.25rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .stat-label { display: block; color: var(--muted); font-size: .77rem; }
+    .stat .bad { color: var(--red); }
+    .stat .good { color: var(--teal); }
+
+    .sheet-header { padding: 14px 16px; }
+    .sheet-header p { color: var(--muted); font-size: .85rem; margin-top: 3px; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    .entry-table { min-width: 1015px; font-variant-numeric: tabular-nums; }
+    .entry-table th, .entry-table td { border-top: 1px solid var(--line); padding: 8px 7px; text-align: left; }
+    .entry-table th { background: #edf4f4; color: #38545b; font-size: .79rem; font-weight: 700; vertical-align: middle; }
+    .entry-table th small { display: block; font-size: .73rem; font-weight: 500; }
+    .entry-table td { font-size: .85rem; }
+    .entry-table .index { width: 39px; text-align: center; color: var(--muted); }
+    .entry-table .room-column { width: 24%; }
+    .entry-table .type-column { width: 110px; }
+    .entry-table .flow-column { width: 103px; }
+    .entry-table .range-column { width: 146px; }
+    .entry-table .delta-column { width: 85px; }
+    .entry-table .status-column { width: 111px; }
+    .entry-table .delete-column { width: 38px; }
+    .entry-table .range { color: var(--muted); overflow-wrap: anywhere; }
+    .entry-table .delta { font-weight: 650; }
+    .badge { display: inline-block; padding: 4px 6px; text-align: center; border-radius: 6px; font-size: .76rem; font-weight: 650; }
+    .badge.good { color: #005c50; background: var(--teal-light); }
+    .badge.bad { color: var(--red); background: var(--red-light); }
+    .badge.pending { color: var(--amber); background: var(--amber-light); }
+    .badge.empty { color: var(--muted); }
+    .remove {
+      width: 29px;
+      height: 31px;
+      padding: 0;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      font-size: 1.2rem;
+    }
+    .remove:hover { color: var(--red); background: var(--red-light); }
+    .sheet-footer {
+      align-items: flex-start;
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .81rem;
+    }
+    .sheet-footer span:last-child { text-align: right; }
+    .draft-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 13px; }
+    .draft-bar p { min-width: 0; font-size: .83rem; color: var(--muted); }
+    .draft-bar p[data-error="true"] { color: var(--red); }
+    .text-button { flex: none; padding: 4px 1px; border: 0; background: none; color: #405b63; font-size: .83rem; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+    .text-button:hover { color: var(--red); }
+    .print-only { display: none; }
+
+    :root {
+      --background: #faf8ff;
+      --paper: #fff;
+      --ink: #191b22;
+      --muted: #454650;
+      --line: #c7c6d1;
+      --surface: #eeedf4;
+      --surface-low: #f4f3fa;
+      --teal: #485c91;
+      --teal-light: #dae2ff;
+      --on-accent: #fff;
+      --on-tint: #001848;
+      --success: #226442;
+      --success-bg: #e1f3e7;
+      --red: #a42836;
+      --red-light: #fbeef0;
+      --amber: #83550b;
+      --amber-light: #fff3dc;
+      font-family: Roboto, "Segoe UI", system-ui, sans-serif;
+      color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --background: #121318;
+      --paper: #1a1b21;
+      --ink: #e3e1ea;
+      --muted: #c7c6d0;
+      --line: #464650;
+      --surface: #292a2f;
+      --surface-low: #1e1f25;
+      --teal: #b3c5ff;
+      --teal-light: #314578;
+      --on-accent: #172d60;
+      --on-tint: #dae2ff;
+      --success: #a4d6aa;
+      --success-bg: #1f392b;
+      --red: #ffb3bb;
+      --red-light: #4a252c;
+      --amber: #f8cf87;
+      --amber-light: #463420;
+      color-scheme: dark;
+    }
+    :focus-visible { outline-color: var(--teal); }
+    .masthead { color: var(--ink); background: var(--surface-low); border-bottom: 1px solid var(--line); }
+    .brand { letter-spacing: 0; font-size: 1rem; }
+    .brand-mark { background: var(--teal-light); border-radius: 9px; }
+    .brand-mark i { background: var(--on-tint); }
+    .button { border-radius: 22px; background: var(--paper); }
+    .button:hover { background: var(--surface); }
+    .button.primary { color: var(--on-accent); }
+    .button.primary:hover { background: var(--teal); filter: brightness(.91); }
+    .button.tint { background: var(--teal-light); color: var(--on-tint); border-color: transparent; }
+    .button.tint:hover { filter: brightness(.94); }
+    .button:disabled { cursor: default; opacity: .5; filter: none; }
+    .tolerance { border-color: transparent; border-radius: 22px; color: var(--on-tint); }
+    .control { border-color: var(--line); border-radius: 9px; }
+    .control::placeholder { color: var(--muted); opacity: .85; }
+    .entry-table th { background: var(--surface); color: var(--muted); }
+    .entry-table .index { width: 82px; text-align: left; }
+    .badge.good { color: var(--success); background: var(--success-bg); }
+    .stat .good { color: var(--success); }
+    .text-button { color: var(--muted); }
+    .remove { border-radius: 50%; }
+    .tools-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+    .tools-bar .button { min-height: 34px; }
+    .scheme-file-status { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; min-width: 0; }
+    .scheme-file-status[data-error="true"] { color: var(--red); }
+    .batch-scheme-panel { margin-top: 12px; }
+    .batch-scheme-panel .actions { margin-top: 5px; }
+    .batch-systems .scheme-mark { margin-left: auto; font-size: .78rem; color: var(--success); white-space: nowrap; }
+    .details, .aux-panel { scroll-margin-block: 12px; }
+    .main-fields { grid-template-columns: minmax(0, .8fr) minmax(0, 2fr); }
+    .main-fields small { margin-left: 4px; font-size: .79em; font-weight: 400; }
+    .extra-details { margin-top: 13px; }
+    .extra-details summary { width: fit-content; color: var(--teal); cursor: pointer; font-size: .85rem; }
+    .entry-table.compact { min-width: 650px; }
+    .entry-table.compact .row-extra { display: none; }
+    .entry-table.compact .room-column { width: auto; }
+    .aux-panel { margin-top: 14px; padding: 14px 16px; }
+    .aux-panel summary { cursor: pointer; font-size: 1.03rem; font-weight: 650; }
+    .aux-panel .fields label { min-width: 0; }
+    .aux-panel textarea { min-height: 56px; padding: 7px 8px; resize: vertical; font: inherit; }
+    .aux-panel .wide { grid-column: span 2; }
+    .equipment-card { border: 1px solid var(--line); border-radius: 12px; margin: 11px 0 0; padding: 10px 12px; }
+    .equipment-card .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+    .equipment-card .actions { justify-content: flex-end; }
+    .equipment-card .remove { width: auto; font-size: .82rem; padding: 0 8px; border-radius: 14px; }
+    .equipment-add { margin-top: 12px; }
+    dialog { box-sizing: border-box; max-width: min(94vw, 600px); width: 100%; max-height: 90vh; overflow: auto; border: 1px solid var(--line); border-radius: 24px; color: var(--ink); background: var(--paper); padding: 22px; box-shadow: 0 12px 50px #14141c38; }
+    dialog::backdrop { background: #10101b72; }
+    dialog p { color: var(--muted); margin: 8px 0; }
+    dialog .actions { margin-top: 14px; }
+    dialog .dialog-label { display: block; font-size: .87rem; font-weight: 600; margin-top: 12px; }
+    dialog .dialog-label .control { display: block; margin-top: 4px; }
+    dialog .feedback[data-error="true"] { color: var(--red); }
+    dialog .feedback { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+    dialog code { background: var(--surface); border-radius: 3px; padding: 1px 3px; }
+    dialog a { color: var(--teal); }
+    .batch-systems { max-height: 210px; overflow: auto; margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; }
+    .batch-systems label { display: flex; align-items: flex-start; gap: 7px; padding: 6px 9px; font-size: .86rem; }
+    .batch-systems label + label { border-top: 1px solid var(--line); }
+    .batch-systems input { margin-top: 4px; accent-color: var(--teal); }
+    .batch-systems span { overflow-wrap: anywhere; }
+    .batch-systems p { padding: 0 9px; }
+    .batch-progress { width: 100%; accent-color: var(--teal); margin-top: 8px; }
+    .demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0 16px 12px; }
+    .demo-bar .control { width: auto; max-width: 100%; }
+    .demo-bar .demo-order { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+    .demo-bar strong, .demo-number { color: var(--amber); font-size: .79rem; }
+    .demo-number { display: block; margin-top: 3px; white-space: normal; }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 850px) {
+      .frame { width: calc(100% - 32px); }
+      .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .masthead .frame, .intro, .sheet-header, .sheet-footer { align-items: flex-start; flex-direction: column; }
+      .masthead .frame { padding: 12px 0; gap: 10px; }
+      main { padding-top: 24px; }
+      .details { padding: 12px; }
+      .fields, .summary { grid-template-columns: 1fr; }
+      .entry-table.compact { min-width: 0; }
+      .sheet-footer { gap: 5px; }
+      .sheet-footer span:last-child { text-align: left; }
+      .aux-panel .wide { grid-column: auto; }
+      .equipment-card .fields { grid-template-columns: 1fr; }
+      .entry-table, .entry-table tbody { display: block; min-width: 0; }
+      .entry-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .entry-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px 10px;
+        border-top: 1px solid var(--line);
+        padding: 10px 12px;
+      }
+      .entry-table tbody td { border: 0; padding: 0; min-width: 0; }
+      .entry-table tbody td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 3px;
+        color: var(--muted);
+        font-size: .75rem;
+        font-weight: 500;
+      }
+      .entry-table .index { width: auto; }
+      .entry-table .room-entry { grid-column: 1 / -1; grid-row: 1; }
+      .entry-table .delete-entry { justify-self: end; align-self: end; }
+    }
+    @page { size: A4 landscape; margin: 12mm; }
+    @page wordPortrait { size: A4 portrait; margin: 12mm; }
+    @page wordLandscape { size: A4 landscape; margin: 12mm; }
+    @media print {
+      :root { background: white; color: black; font-size: 10pt; }
+      .screen-only { display: none !important; }
+      .print-only { display: block; }
+      .print-form h1 { font-size: 20pt; line-height: 1.2; margin-bottom: 8pt; text-align: center; }
+      .print-form p { margin: 0 0 4pt; overflow-wrap: anywhere; }
+      .print-form table { margin: 10pt 0 7pt; font-size: 9pt; }
+      .print-form th, .print-form td { border: 1px solid #5b686a; padding: 4pt; text-align: left; overflow-wrap: anywhere; }
+      .print-form th { background: #edf4f4; }
+      .print-form tr { break-inside: avoid; }
+      .print-form thead { display: table-header-group; }
+      .print-form .sheet-room { width: 26%; }
+      .print-form .print-totals { break-inside: avoid; }
+      .print-form h2 { margin: 9pt 0 4pt; break-after: avoid; }
+      .print-form .signatures { margin-top: 13pt; break-inside: avoid; }
+      .print-document + .print-document { break-before: page; }
+      .print-document[data-layout="2"] { font-size: 9pt; }
+      .print-document[data-layout="2"] table { margin-block: 4pt; }
+      .print-document[data-layout="3"] h1, .print-document[data-layout="3"] h2 { color: #1b6c5a; }
+      .print-document[data-layout="4"] h1, .print-document[data-layout="4"] h2 { color: #45516b; }
+      .print-document[data-layout="5"] h1, .print-document[data-layout="5"] h2 { color: #414477; }
+      .print-meta-compact { columns: 2; }
+      .print-custom { page: wordPortrait; }
+      .print-custom[data-landscape="true"] { page: wordLandscape; }
+      .print-custom .pto-word-wrapper { padding: 0 !important; background: none !important; }
+      .print-custom section.pto-word { min-height: 0 !important; width: auto !important; max-width: 100%; padding: 0 !important; margin: 0 !important; overflow: visible !important; box-shadow: none !important; }
+      .print-scheme-page { break-before: page; break-inside: avoid; page: wordLandscape; }
+      .print-scheme-page h2 { font-size: 15pt; line-height: 1.15; margin: 0 0 4pt; text-align: center; }
+      .print-scheme-page p { margin: 0 0 8pt; font-size: 9pt; text-align: center; overflow-wrap: anywhere; }
+      .print-scheme-page img { display: block; margin-inline: auto; width: auto; height: auto; max-width: 100%; max-height: 159mm; object-fit: contain; }
+    }
+  </style>
+</head>
+<body>
+  <div class="screen-only">
+    <header class="masthead">
+      <div class="frame">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Паспорта вентиляции</div>
+        <div class="actions">
+          <button type="button" class="button" id="theme" aria-pressed="false">Тёмная тема</button>
+          <button type="button" class="button primary" id="batch-open">Пакетная выгрузка</button>
+          <button type="button" class="button" id="word-open">Макеты Word</button>
+          <button type="button" class="button tint" id="word-quick">Скачать Word</button>
+          <input type="file" id="file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+    </header>
+
+    <main class="frame">
+      <div class="intro">
+        <div>
+          <h1>Паспорт системы</h1>
+        </div>
+        <p class="tolerance">Рабочий допуск <strong>±8%</strong></p>
+      </div>
+      <div class="tools-bar" aria-label="Действия с паспортом">
+        <button type="button" class="button" id="open">Открыть черновик</button>
+        <button type="button" class="button" id="save">Сохранить черновик</button>
+        <button type="button" class="button" id="print">Печать / PDF</button>
+        <button type="button" class="button tint" id="scheme-open">Прикрепить аксонометрию</button>
+        <input type="file" id="scheme-file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" hidden>
+        <button type="button" class="text-button" id="scheme-remove" hidden>Убрать схему</button>
+        <span class="scheme-file-status" id="scheme-file-status" role="status"></span>
+      </div>
+
+      <section class="panel details" aria-labelledby="details-title">
+        <h2 id="details-title">Данные системы</h2>
+        <div class="fields main-fields">
+          <label>Система
+            <input id="system" class="control" placeholder="Например, П1">
+          </label>
+          <label><span>Объект <small>по желанию</small></span>
+            <input id="object" class="control" placeholder="Название, если нужно указать в паспорте">
+          </label>
+        </div>
+        <details class="extra-details" id="extra-passport">
+          <summary>Дополнительные реквизиты</summary>
+          <div class="fields">
+            <label>Адрес
+              <input id="address" class="control" placeholder="Город, улица, дом">
+            </label>
+            <label>Зона / помещения
+              <input id="zone" class="control" placeholder="Этаж, цех, секция">
+            </label>
+            <label>Назначение
+              <input id="purpose" class="control" placeholder="Например, общеобменная">
+            </label>
+            <label>Место установки
+              <input id="location" class="control" placeholder="Например, венткамера">
+            </label>
+            <label>Дата замеров
+              <input id="date" class="control" type="date">
+            </label>
+            <label>Исполнитель
+              <input id="operator" class="control" placeholder="Ф. И. О.">
+            </label>
+          </div>
+        </details>
+      </section>
+
+      <section class="summary" aria-label="Итоги замеров">
+        <article class="stat">
+          <div class="stat-heading"><h2>Приток</h2><span>м³/ч</span></div>
+          <div class="stat-content">
+            <div><strong class="stat-value" id="supply-design">—</strong><span class="stat-label">Проект</span></div>
+            <div><strong class="stat-value" id="supply-actual">—</strong><span class="stat-label" id="supply-actual-label">Факт</span></div>
+            <div><strong class="stat-value" id="supply-deviation">—</strong><span class="stat-label">Отклонение</span></div>
+          </div>
+        </article>
+        <article class="stat">
+          <div class="stat-heading"><h2>Вытяжка</h2><span>м³/ч</span></div>
+          <div class="stat-content">
+            <div><strong class="stat-value" id="exhaust-design">—</strong><span class="stat-label">Проект</span></div>
+            <div><strong class="stat-value" id="exhaust-actual">—</strong><span class="stat-label" id="exhaust-actual-label">Факт</span></div>
+            <div><strong class="stat-value" id="exhaust-deviation">—</strong><span class="stat-label">Отклонение</span></div>
+          </div>
+        </article>
+        <article class="stat">
+          <div class="stat-heading"><h2>Проверка строк</h2></div>
+          <div class="stat-content">
+            <div><strong class="stat-value good" id="count-good">0</strong><span class="stat-label">В допуске</span></div>
+            <div><strong class="stat-value bad" id="count-bad">0</strong><span class="stat-label">Вне допуска</span></div>
+            <div><strong class="stat-value" id="count-pending">0</strong><span class="stat-label">Без расчёта</span></div>
+          </div>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="sheet-title">
+        <div class="sheet-header">
+          <div>
+            <h2 id="sheet-title">Лист замеров</h2>
+            <p>Укажите помещение и проектный расход.</p>
+          </div>
+          <div class="sheet-actions">
+            <button type="button" class="button" id="csv">CSV для Excel</button>
+            <button type="button" class="button tint" id="calc-open">Рассчитать проект</button>
+            <button type="button" class="button primary" id="add">+ Добавить строку</button>
+          </div>
+        </div>
+        <div class="demo-bar">
+          <button type="button" class="button" id="extra-row-fields" aria-controls="measurement-table" aria-expanded="false">Показать факт, поток и сечение</button>
+          <label><input id="demo-toggle" type="checkbox" role="switch"> Демо-расходы</label>
+          <select class="control" id="demo-mode" aria-label="Режим разброса демо-расходов" hidden></select>
+          <label class="demo-order" id="demo-order-field" hidden>Порядок отклонений
+            <select class="control" id="demo-order"></select>
+          </label>
+          <button type="button" class="button" id="demo-refresh" hidden>Обновить демо</button>
+          <strong id="demo-label" hidden>Отклонения и итоги рассчитаны по демо-расходам.</strong>
+        </div>
+        <div class="table-wrap">
+          <table class="entry-table compact" id="measurement-table" aria-labelledby="sheet-title">
+            <thead>
+              <tr>
+                <th scope="col" class="index row-extra">Сечение</th>
+                <th scope="col" class="room-column">Помещение / решётка</th>
+                <th scope="col" class="type-column row-extra">Поток</th>
+                <th scope="col" class="flow-column">Проект <small>м³/ч</small></th>
+                <th scope="col" class="flow-column row-extra">Факт <small>м³/ч</small></th>
+                <th scope="col" class="range-column">Допуск <small>м³/ч</small></th>
+                <th scope="col" class="delta-column row-extra">Откл. <small>м³/ч</small></th>
+                <th scope="col" class="delta-column">Откл. <small>%</small></th>
+                <th scope="col" class="status-column">Результат</th>
+                <th scope="col" class="delete-column" aria-label="Действия"></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div class="sheet-footer">
+          <span>Отклонение = (факт − проект) / проект × 100%</span>
+          <span>Границы −8% и +8% входят в допуск.</span>
+        </div>
+      </section>
+
+      <details class="panel aux-panel" id="equipment-panel">
+        <summary>Оборудование</summary>
+        <div id="equipment"></div>
+        <button type="button" class="button tint equipment-add" id="add-equipment">+ Добавить оборудование</button>
+      </details>
+
+      <details class="panel aux-panel">
+        <summary>Схема, примечания и подписи</summary>
+        <div class="fields">
+          <label class="wide">Схема / приложение
+            <textarea class="control" id="scheme" placeholder="Номер листа и ссылка на схему с точками замеров"></textarea>
+          </label>
+          <label class="wide">Примечания к паспорту
+            <textarea class="control" id="remarks" placeholder="Замечания или согласованные отклонения от проекта"></textarea>
+          </label>
+          <label>Источник фактических расходов
+            <input class="control" id="source" placeholder="Номер протокола">
+          </label>
+          <label>Заказчик / наладчик
+            <input class="control" id="customer" placeholder="Ф. И. О.">
+          </label>
+          <label>Проектная организация
+            <input class="control" id="designer" placeholder="Ф. И. О.">
+          </label>
+          <label>Монтажная организация
+            <input class="control" id="installer" placeholder="Ф. И. О.">
+          </label>
+        </div>
+      </details>
+
+      <div class="draft-bar">
+        <p id="notice" role="status"></p>
+        <button type="button" class="text-button" id="reset">Новый паспорт</button>
+      </div>
+    </main>
+
+    <dialog id="calc-dialog" aria-labelledby="calc-title">
+      <h2 id="calc-title">Расчёт проектного расхода</h2>
+      <label class="dialog-label">Перенести результат в строку
+        <select class="control" id="calc-row"></select>
+      </label>
+      <label class="dialog-label">Исходные данные
+        <select class="control" id="calc-method">
+          <option value="volume">Объём и кратность</option>
+          <option value="people">Число людей и норма</option>
+        </select>
+      </label>
+      <div id="calc-volume-fields">
+        <label class="dialog-label">Объём, м³
+          <input class="control" id="calc-volume" inputmode="decimal" placeholder="Или заполните площадь и высоту">
+        </label>
+        <div class="fields">
+          <label>Площадь, м² <input class="control" id="calc-area" inputmode="decimal"></label>
+          <label>Высота, м <input class="control" id="calc-height" inputmode="decimal"></label>
+        </div>
+        <label class="dialog-label">Кратность, 1/ч
+          <input class="control" id="calc-rate" inputmode="decimal">
+        </label>
+      </div>
+      <div id="calc-people-fields" hidden>
+        <label class="dialog-label">Число людей <input class="control" id="calc-people" inputmode="numeric"></label>
+        <label class="dialog-label">Норма на человека, м³/ч <input class="control" id="calc-norm" inputmode="decimal"></label>
+      </div>
+      <p class="feedback" role="status" id="calc-feedback"></p>
+      <div class="actions">
+        <button type="button" class="button primary" id="calc-apply" disabled>Перенести в строку</button>
+        <form method="dialog"><button class="button">Закрыть</button></form>
+      </div>
+    </dialog>
+
+    <dialog id="word-dialog" aria-labelledby="word-title">
+      <h2 id="word-title">Паспорт Word</h2>
+      <label class="dialog-label">Макет паспорта
+        <select class="control" id="layout"></select>
+      </label>
+      <div class="actions">
+        <button type="button" class="button" id="download-template">Скачать макет</button>
+        <button type="button" class="button" id="pick-template">Открыть свой .docx</button>
+        <input type="file" id="word-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+      </div>
+      <p>Для своего шаблона возьмите один из макетов и отредактируйте его в Word. Сохраните поля в фигурных скобках и строку таблицы с полями замеров.</p>
+      <details>
+        <summary>Поля для своего шаблона</summary>
+        <p><code>{object}</code> — объект, <code>{system}</code> — система, <code>{address}</code> — адрес.</p>
+        <p>В первой ячейке строки расходов укажите <code>{#measurements}{section}</code>. В следующих ячейках укажите <code>{room}</code>, <code>{design}</code>, <code>{actual}</code>, <code>{range}</code> и <code>{delta}</code>. В конце последней ячейки поставьте <code>{/measurements}</code>.</p>
+      </details>
+      <p id="word-feedback" class="feedback" role="status"></p>
+      <div class="actions">
+        <button type="button" class="button primary" id="export-word">Скачать паспорт Word</button>
+        <form method="dialog"><button class="button">Закрыть</button></form>
+      </div>
+    </dialog>
+
+    <dialog id="batch-dialog" aria-labelledby="batch-title">
+      <h2 id="batch-title">Пакетная выгрузка</h2>
+      <p>В простой книге Excel укажите систему, помещение и проектный расход. Строки с одинаковым обозначением системы попадут в один паспорт.</p>
+      <div class="actions">
+        <button type="button" class="button" id="download-workbook">Скачать книгу Excel</button>
+        <button type="button" class="button" id="pick-workbook">Открыть .xlsx</button>
+        <input type="file" id="workbook-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      </div>
+      <details class="extra-details">
+        <summary>Расширенная книга и демо</summary>
+        <p>В простой книге дополнительные столбцы раскрываются кнопкой «+». Для оборудования и раздельных кодов систем скачайте расширенную книгу. Название объекта можно указать один раз на главном экране.</p>
+        <button type="button" class="button" id="download-workbook-full">Скачать расширенную книгу</button>
+        <p>Макет берётся из столбца «Макет». Для пустой ячейки используется выбранный в окне «Макеты Word».</p>
+        <label class="dialog-label"><input type="checkbox" id="batch-demo"> Демо-архив со случайными расходами</label>
+        <select class="control" id="batch-demo-mode" aria-label="Режим разброса для демо-архива" hidden></select>
+        <label class="dialog-label" id="batch-demo-order-field" hidden>Порядок отклонений
+          <select class="control" id="batch-demo-order"></select>
+        </label>
+      </details>
+      <p id="batch-feedback" class="feedback" role="status">Книга ещё не загружена.</p>
+      <div class="batch-scheme-panel" id="batch-scheme-panel" hidden>
+        <div class="actions">
+          <button type="button" class="button" id="batch-scheme-open">Прикрепить схемы</button>
+          <button type="button" class="text-button" id="batch-scheme-clear" hidden>Убрать все схемы</button>
+          <input type="file" id="batch-scheme-file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" multiple hidden>
+        </div>
+        <p>Назовите файлы по системам или кодам из Excel, например П1.pdf. Можно выбрать сразу несколько.</p>
+        <p class="feedback" id="batch-scheme-feedback" role="status"></p>
+      </div>
+      <div id="batch-checklist" hidden>
+        <div class="actions">
+          <button type="button" class="button" id="pick-all">Отметить все</button>
+          <button type="button" class="button" id="pick-none">Снять все отметки</button>
+        </div>
+        <label class="dialog-label">Найти систему
+          <input class="control" id="batch-search" type="search" placeholder="Код, система или объект">
+        </label>
+        <div class="batch-systems" id="batch-systems" role="group" aria-label="Системы для печати"></div>
+      </div>
+      <progress class="batch-progress" id="batch-progress" aria-label="Готовность архива" hidden></progress>
+      <div class="actions">
+        <button type="button" class="button primary" id="export-batch" disabled>Скачать ZIP с паспортами</button>
+        <button type="button" class="button tint" id="print-batch-selected" disabled>Печать выбранных</button>
+        <button type="button" class="button tint" id="print-batch-all" disabled>Печать всех</button>
+        <form method="dialog"><button class="button">Закрыть</button></form>
+      </div>
+    </dialog>
+  </div>
+
+  <section class="print-only" id="report" aria-label="Лист замеров для печати"></section>
+
+  <template id="row-template">
+    <tr>
+      <td class="index row-extra" data-label="Сечение"><input class="control" data-field="section" placeholder="№"></td>
+      <td class="room-entry" data-label="Помещение / решётка"><input class="control" data-field="room" placeholder="Например, 101 / Р1"></td>
+      <td class="row-extra" data-label="Поток">
+        <select class="control" data-field="type">
+          <option value="supply">Приток</option>
+          <option value="exhaust">Вытяжка</option>
+        </select>
+      </td>
+      <td data-label="Проект, м³/ч"><input class="control number" data-field="design" inputmode="decimal" placeholder="—"></td>
+      <td class="row-extra" data-label="Факт, м³/ч"><input class="control number" data-field="actual" inputmode="decimal" placeholder="—"><span class="demo-number" hidden></span></td>
+      <td class="range" data-label="Допуск, м³/ч"></td>
+      <td class="flow-diff row-extra" data-label="Отклонение, м³/ч"></td>
+      <td class="delta" data-label="Отклонение, %"></td>
+      <td data-label="Результат"><span class="badge"></span></td>
+      <td class="delete-entry"><button type="button" class="remove" title="Удалить строку">×</button></td>
+    </tr>
+  </template>
+
+  <!-- WORD_LIBRARIES -->
+  <!-- SCHEME_FILES -->
+  <script>
+    "use strict";
+
+    const storageKey = "pto-ventilation-passport-v1";
+    const scale = 1000000n;
+    const tolerance = 8n;
+    const dash = "—";
+    const demoTitle = "ДЕМО. Синтетические расходы для проверки работы программы.";
+    const demoModes = {
+      light: { label: "Малый разброс · ±2%", min: -200, max: 200 },
+      medium: { label: "Умеренный · ±5%", min: -500, max: 500 },
+      full: { label: "Полный диапазон · ±8%", min: -800, max: 800 },
+      edge: { label: "У границы · от 6% до 8%", min: 600, max: 800 }
+    };
+    const demoOrders = { random: "Случайный", descending: "По убыванию", ascending: "По возрастанию" };
+    const fields = ["object", "system", "date", "operator", "address", "zone", "purpose", "location",
+      "scheme", "remarks", "source", "customer", "designer", "installer"];
+    const rowFields = { section: "Мерное сечение", room: "Помещение или решётка", type: "Поток", design: "Проект, м³/ч", actual: "Факт, м³/ч" };
+    const equipmentFields = {
+      name: ["Оборудование / обозначение", "Например, вентилятор В1"],
+      model: ["Тип / модель", "Например, ВР 80-75 № 4"],
+      design: ["По проекту", "Расход, давление, мощность и другие параметры"],
+      actual: ["Фактически", "Характеристики и измеренные параметры"],
+      note: ["Примечание", "Маркировка, отличия от проекта, ссылки"]
+    };
+    const types = { supply: "Приток", exhaust: "Вытяжка" };
+    const statusLabels = {
+      empty: dash,
+      good: "В допуске",
+      bad: "Вне допуска",
+      missing: "Введите расход",
+      noActual: "Без факта",
+      invalid: "Ошибка ввода",
+      zero: "Проект = 0"
+    };
+    const tableHeaders = [
+      "Мерное сечение", "Помещение / решётка", "Поток", "Проект, м³/ч", "Факт, м³/ч",
+      "Допуск, м³/ч", "Откл., м³/ч", "Откл., %", "Результат"
+    ];
+    const byId = id => document.getElementById(id);
+    const rows = byId("rows");
+    let demoDraws = new WeakMap();
+    let demoAssignments = new WeakMap();
+
+    function defaultFlowType(system) {
+      return /^(?:вытяж|(?:в(?:е)?|[vbe])(?:$|[\s._-]|\d))/iu.test(system.trim()) ? "exhaust" : "supply";
+    }
+
+    function blankRow(system = "") {
+      return { section: "", room: "", type: defaultFlowType(system), design: "", actual: "", automaticType: true };
+    }
+
+    function blankPassport() {
+      return { format: "pto-ventilation-passport", version: 2,
+        ...Object.fromEntries(fields.map(field => [field, ""])), rows: [blankRow()], equipment: [], schemeAttachment: null };
+    }
+
+    function readPassport(json) {
+      const passport = JSON.parse(json);
+      if (passport?.format !== "pto-ventilation-passport" || ![1, 2].includes(passport.version) || !Array.isArray(passport.rows)) {
+        throw new Error("Неизвестный формат файла");
+      }
+
+      const result = blankPassport();
+      for (const field of fields) {
+        const value = passport[field] ?? "";
+        if (typeof value !== "string") throw new Error("Ошибка в данных системы");
+        result[field] = value;
+      }
+      result.rows = passport.rows.map(row => {
+        if (!row || !Object.hasOwn(types, row.type)) {
+          throw new Error("Ошибка в строках замеров");
+        }
+        return { ...readFields(row, Object.keys(rowFields)), automaticType: row.automaticType === true };
+      });
+      if (passport.equipment !== undefined && !Array.isArray(passport.equipment)) throw new Error("Ошибка в оборудовании");
+      result.equipment = (passport.equipment ?? []).map(item => readFields(item, Object.keys(equipmentFields)));
+      result.schemeAttachment = readSchemeAttachment(passport.schemeAttachment);
+      if (result.rows.length === 0) result.rows.push(blankRow(result.system));
+      return result;
+    }
+
+    function readSchemeAttachment(attachment) {
+      if (attachment == null) return null;
+      if (typeof attachment.name !== "string" || !attachment.name.trim() ||
+          !Array.isArray(attachment.pages) || !attachment.pages.length) {
+        throw new Error("Ошибка в файле аксонометрии");
+      }
+      const pages = attachment.pages.map(page => {
+        if (!page || typeof page.data !== "string" || !/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+=*$/u.test(page.data) ||
+            !Number.isSafeInteger(page.width) || page.width < 1 ||
+            !Number.isSafeInteger(page.height) || page.height < 1) {
+          throw new Error("Ошибка в изображении аксонометрии");
+        }
+        return { data: page.data, width: page.width, height: page.height };
+      });
+      return { name: attachment.name, pages };
+    }
+
+    function readFields(record, keys) {
+      return Object.fromEntries(keys.map(key => {
+        const value = record?.[key] ?? "";
+        if (typeof value !== "string") throw new Error("Несовместимый тип данных");
+        return [key, value];
+      }));
+    }
+
+    function isFilled(row) {
+      return Boolean(row.section.trim() || row.room.trim() || row.design.trim() || row.actual.trim());
+    }
+
+    function readFlow(text) {
+      const input = text.trim();
+      if (!input) return { state: "missing", value: null };
+      if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[,.]\d{1,6})?$/.test(input)) {
+        return { state: "invalid", value: null };
+      }
+      const [whole, fraction = ""] = input.replace(/[ \u00a0\u202f]/g, "").split(/[,.]/);
+      return { state: "valid", value: BigInt(whole) * scale + BigInt(fraction.padEnd(6, "0")) };
+    }
+
+    function abs(value) {
+      return value < 0n ? -value : value;
+    }
+
+    function formatDecimal(value, places, { digits = 0, signed = false, grouped = true } = {}) {
+      const sign = value < 0n ? "−" : value > 0n && signed ? "+" : "";
+      const number = abs(value).toString().padStart(places + 1, "0");
+      const whole = places ? number.slice(0, -places) : number;
+      const fraction = places ? number.slice(-places).replace(/0+$/, "").padEnd(digits, "0") : "";
+      const integer = grouped ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f") : whole;
+      return sign + integer + (fraction ? "," + fraction : "");
+    }
+
+    function compare(design, actual) {
+      if (design === null || actual === null || design === 0n) return null;
+      const difference = actual - design;
+      const inTolerance = abs(difference) * 100n <= design * tolerance;
+      // Use whole millionths of m³/h so exact boundary values pass in both directions.
+      const numerator = abs(difference) * 10000n;
+      const rounded = (numerator * 2n + design) / (design * 2n);
+      const signed = difference < 0n ? -rounded : rounded;
+      const displayed = formatDecimal(signed, 2, { digits: 2, signed: true }) + "%";
+      const roundedToBoundary = !inTolerance && rounded === tolerance * 100n;
+      return {
+        inTolerance,
+        display: roundedToBoundary ? (difference < 0n ? "< " : "> ") + displayed : displayed,
+        csv: formatDecimal(signed, 2, { digits: 2, grouped: false }).replace("−", "-")
+      };
+    }
+
+    function calculate(row, demo = null) {
+      const design = readFlow(row.design);
+      let actual = readFlow(row.actual);
+      let comparison = null;
+      if (demo === null) {
+        comparison = compare(design.value, actual.value);
+      } else if (design.value > 0n) {
+        const change = design.value * BigInt(demo);
+        const basis = design.value * 10000n;
+        actual = { state: "valid", value: design.value + change / 10000n };
+        // Compare the simulated flows before rounding them for display.
+        comparison = compare(basis, basis + change);
+      } else {
+        actual = readFlow("");
+      }
+      let status = "empty";
+      if (comparison) status = comparison.inTolerance ? "good" : "bad";
+      else if (isFilled(row)) {
+        if (design.state === "invalid" || actual.state === "invalid") status = "invalid";
+        else if (design.value === 0n) status = "zero";
+        else if (design.value !== null) status = "noActual";
+        else status = "missing";
+      }
+      return { row, design, actual, comparison, status };
+    }
+
+    function drawDemo(mode) {
+      const { min, max } = demoModes[mode];
+      const variation = min + Math.floor(Math.random() * (max - min + 1));
+      return mode === "edge" && Math.random() < .5 ? -variation : variation;
+    }
+
+    function demoEnabled() {
+      return byId("demo-toggle").checked;
+    }
+
+    function canSimulateRow(row) {
+      return readFlow(row.design).value > 0n;
+    }
+
+    function createDemoAssignments(measurements, mode, order, draws = new WeakMap()) {
+      const eligible = measurements.filter(canSimulateRow);
+      const offsets = eligible.map(row => {
+        if (!draws.has(row)) draws.set(row, drawDemo(mode));
+        return draws.get(row);
+      });
+      if (order === "descending") offsets.sort((left, right) => right - left);
+      if (order === "ascending") offsets.sort((left, right) => left - right);
+      return new WeakMap(eligible.map((row, index) => [row, offsets[index]]));
+    }
+
+    function demoOffset(row) {
+      return demoAssignments.get(row) ?? 0;
+    }
+
+    function updateDemoAssignments() {
+      if (demoEnabled()) {
+        demoAssignments = createDemoAssignments(passport.rows, byId("demo-mode").value, byId("demo-order").value, demoDraws);
+      }
+    }
+
+    function refreshDemoRows() {
+      updateDemoAssignments();
+      passport.rows.forEach((row, index) => refreshRow(rows.children[index], row));
+    }
+
+    function flow(value, options) {
+      return value === null ? dash : formatDecimal(value, 6, options);
+    }
+
+    function limits(design) {
+      if (design === null || design === 0n) return dash;
+      const lower = formatDecimal(design * (100n - tolerance), 8);
+      const upper = formatDecimal(design * (100n + tolerance), 8);
+      return lower + " – " + upper;
+    }
+
+    function difference(result) {
+      return result.design.value === null || result.actual.value === null ? null : result.actual.value - result.design.value;
+    }
+
+    function summarize(results) {
+      const totals = {};
+      for (const type of Object.keys(types)) {
+        const group = results.filter(result => result.row.type === type);
+        const sum = field => group.length && group.every(result => result[field].value !== null)
+          ? group.reduce((total, result) => total + result[field].value, 0n)
+          : null;
+        const design = sum("design");
+        const actual = sum("actual");
+        totals[type] = { design, actual, comparison: compare(design, actual) };
+      }
+      return totals;
+    }
+
+    function issueStatus(results) {
+      const actual = results.filter(result => result.actual.value !== null).length;
+      if (!actual) return "Проектный черновик. Фактические расходы не внесены.";
+      if (actual < results.length) return "Черновик. Фактические расходы внесены частично.";
+      if (results.some(result => !result.comparison)) return "Черновик. Есть строки без расчёта отклонения.";
+      return "";
+    }
+
+    function deriveDesign(input, method) {
+      const required = (key, label) => {
+        const { value } = readFlow(input[key] ?? "");
+        if (value === null || value <= 0n) throw new Error("Укажите положительное значение. Поле «" + label + "».");
+        return value;
+      };
+      if (method === "people") {
+        const people = required("people", "Число людей");
+        if (people % scale) throw new Error("Число людей должно быть целым.");
+        const norm = required("norm", "Норма на человека");
+        return (people * norm + scale / 2n) / scale;
+      }
+
+      const rate = required("rate", "Кратность");
+      if (input.volume?.trim()) {
+        const volume = required("volume", "Объём");
+        return (volume * rate + scale / 2n) / scale;
+      }
+      const area = required("area", "Площадь");
+      const height = required("height", "Высота");
+      const divisor = scale * scale;
+      return (area * height * rate + divisor / 2n) / divisor;
+    }
+
+    let passport = blankPassport();
+    let loadedNotice = "";
+    let loadingScheme = false;
+    try {
+      const previous = localStorage.getItem(storageKey);
+      if (previous !== null) passport = readPassport(previous);
+    } catch {
+      loadedNotice = "Черновик недоступен. Паспорт можно сохранить отдельным файлом.";
+    }
+
+    function notice(text, error = false) {
+      const message = byId("notice");
+      message.textContent = text;
+      message.dataset.error = String(error);
+    }
+
+    function storeDraft(message = "Черновик сохранён в этом браузере.") {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(passport));
+        notice(message);
+      } catch {
+        if (passport.schemeAttachment) {
+          try {
+            localStorage.setItem(storageKey, JSON.stringify({ ...passport, schemeAttachment: null }));
+            notice("Реквизиты сохранены. Чтобы сохранить черновик вместе со схемой, нажмите «Сохранить черновик».", true);
+            return;
+          } catch {}
+        }
+        notice("Черновик не сохранился. Используйте кнопку «Сохранить черновик».", true);
+      }
+    }
+
+    function renderSchemeFile(message = "", error = false) {
+      const attachment = passport.schemeAttachment;
+      const status = byId("scheme-file-status");
+      status.textContent = message || (attachment ? attachment.name + " · листов: " + attachment.pages.length : "");
+      status.dataset.error = String(error);
+      byId("scheme-open").textContent = attachment ? "Заменить аксонометрию" : "Прикрепить аксонометрию";
+      byId("scheme-remove").hidden = !attachment;
+      for (const id of ["scheme-open", "scheme-remove", "word-quick", "export-word", "print"]) {
+        byId(id).disabled = loadingScheme;
+      }
+    }
+
+    function refreshSummary() {
+      const results = passport.rows.filter(isFilled).map(row => calculate(row, demoEnabled() ? demoOffset(row) : null));
+      const totals = summarize(results);
+      for (const [type, total] of Object.entries(totals)) {
+        byId(type + "-design").textContent = flow(total.design);
+        byId(type + "-actual").textContent = flow(total.actual);
+        byId(type + "-actual-label").textContent = demoEnabled() ? "Демо" : "Факт";
+        const deviation = byId(type + "-deviation");
+        deviation.textContent = total.comparison?.display ?? dash;
+        deviation.className = "stat-value";
+        if (total.comparison) deviation.classList.add(total.comparison.inTolerance ? "good" : "bad");
+      }
+      const good = results.filter(result => result.status === "good").length;
+      const bad = results.filter(result => result.status === "bad").length;
+      byId("count-good").textContent = good;
+      byId("count-bad").textContent = bad;
+      byId("count-pending").textContent = results.length - good - bad;
+    }
+
+    function refreshRow(tr, row) {
+      const original = calculate(row);
+      const result = demoEnabled() ? calculate(row, demoOffset(row)) : original;
+      for (const field of ["design", "actual"]) {
+        const input = tr.querySelector('[data-field="' + field + '"]');
+        if (original[field].state === "invalid") {
+          input.setAttribute("aria-invalid", "true");
+          input.title = "Введите расход от 0, до 6 знаков после запятой.";
+        } else {
+          input.removeAttribute("aria-invalid");
+          input.removeAttribute("title");
+        }
+      }
+      tr.querySelector(".range").textContent = limits(result.design.value);
+      tr.querySelector(".flow-diff").textContent = flow(difference(result), { signed: true });
+      tr.querySelector(".delta").textContent = result.comparison?.display ?? dash;
+      const demoValue = tr.querySelector(".demo-number");
+      demoValue.hidden = !demoEnabled() || result.actual.value === null;
+      demoValue.textContent = "Демо: " + flow(result.actual.value);
+
+      const badge = tr.querySelector(".badge");
+      badge.textContent = statusLabels[result.status];
+      badge.className = "badge " + (["good", "bad", "empty"].includes(result.status) ? result.status : "pending");
+      badge.title = result.status === "zero" ? "Процент отклонения рассчитывается при проектном расходе больше нуля." : "";
+    }
+
+    function appendRow(row, index) {
+      const tr = byId("row-template").content.firstElementChild.cloneNode(true);
+      for (const [field, label] of Object.entries(rowFields)) {
+        const control = tr.querySelector('[data-field="' + field + '"]');
+        control.value = row[field];
+        control.setAttribute("aria-label", label + ", строка " + (index + 1));
+        control.addEventListener("input", () => {
+          row[field] = control.value;
+          if (field === "type") row.automaticType = false;
+          if (field === "design" && demoEnabled() && demoAssignments.has(row) !== canSimulateRow(row)) {
+            refreshDemoRows();
+          } else {
+            refreshRow(tr, row);
+          }
+          refreshSummary();
+          storeDraft();
+        });
+      }
+      const remove = tr.querySelector(".remove");
+      remove.setAttribute("aria-label", "Удалить строку " + (index + 1));
+      remove.addEventListener("click", () => {
+        passport.rows.splice(index, 1);
+        if (!passport.rows.length) passport.rows.push(blankRow(passport.system));
+        renderRows();
+        rows.children[Math.min(index, rows.children.length - 1)].querySelector('[data-field="room"]').focus();
+        storeDraft();
+      });
+      refreshRow(tr, row);
+      rows.append(tr);
+      return tr;
+    }
+
+    function renderRows() {
+      updateDemoAssignments();
+      rows.replaceChildren();
+      passport.rows.forEach(appendRow);
+      refreshSummary();
+    }
+
+    function renderPassport() {
+      for (const field of fields) byId(field).value = passport[field];
+      byId("extra-passport").open = ["address", "zone", "purpose", "location", "date", "operator"]
+        .some(field => passport[field].trim());
+      setExtraRowFields(demoEnabled() || passport.rows.some(row => row.section.trim() || row.actual.trim() ||
+        row.type !== defaultFlowType(passport.system)));
+      renderRows();
+      renderEquipment();
+      renderSchemeFile();
+    }
+
+    function setExtraRowFields(visible) {
+      const button = byId("extra-row-fields");
+      button.setAttribute("aria-expanded", String(visible));
+      button.textContent = visible ? "Скрыть дополнительные поля" : "Показать факт, поток и сечение";
+      byId("measurement-table").classList.toggle("compact", !visible);
+    }
+
+    function updateAutomaticTypes() {
+      const type = defaultFlowType(passport.system);
+      passport.rows.forEach((row, index) => {
+        if (!row.automaticType) return;
+        row.type = type;
+        rows.children[index].querySelector('[data-field="type"]').value = type;
+      });
+      refreshSummary();
+    }
+
+    function renderEquipment() {
+      const container = byId("equipment");
+      container.replaceChildren();
+      passport.equipment.forEach((item, index) => {
+        const card = addElement(container, "div", "");
+        card.className = "equipment-card";
+        const grid = addElement(card, "div", "");
+        grid.className = "fields";
+        for (const [field, [label, placeholder]] of Object.entries(equipmentFields)) {
+          const wrap = addElement(grid, "label", label);
+          const input = addElement(wrap, ["design", "actual", "note"].includes(field) ? "textarea" : "input", "");
+          input.className = "control";
+          input.placeholder = placeholder;
+          input.value = item[field];
+          input.addEventListener("input", () => {
+            item[field] = input.value;
+            storeDraft();
+          });
+        }
+        const footer = addElement(card, "div", "");
+        footer.className = "actions";
+        const remove = addElement(footer, "button", "Удалить оборудование");
+        remove.type = "button";
+        remove.className = "remove";
+        remove.addEventListener("click", () => {
+          passport.equipment.splice(index, 1);
+          renderEquipment();
+          storeDraft();
+          byId("add-equipment").focus();
+        });
+      });
+    }
+
+    function download(filename, contents, type) {
+      const url = URL.createObjectURL(new Blob([contents], { type }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+
+    function fileName(extension) {
+      const name = passport.system.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").slice(0, 60);
+      return (name ? "ventilation-" + name : "ventilation-passport") + "." + extension;
+    }
+
+    function describeDate(date) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.split("-").reverse().join(".") : date;
+    }
+
+    function metadata(draft = passport) {
+      return [
+        ["Объект", draft.object], ["Система", draft.system],
+        ["Адрес", draft.address], ["Зона / помещения", draft.zone],
+        ["Назначение", draft.purpose], ["Место установки", draft.location],
+        ["Дата замеров", describeDate(draft.date)], ["Исполнитель", draft.operator]
+      ];
+    }
+
+    function resultCells(result, csv = false) {
+      const numberOptions = { grouped: !csv };
+      const values = [
+        result.row.section || (csv ? "" : dash), result.row.room, types[result.row.type],
+        flow(result.design.value, numberOptions), flow(result.actual.value, numberOptions),
+        limits(result.design.value), flow(difference(result), { ...numberOptions, signed: !csv }),
+        csv ? result.comparison?.csv ?? "" : result.comparison?.display ?? dash,
+        statusLabels[result.status]
+      ];
+      if (csv) {
+        for (const [column, field] of [[3, "design"], [4, "actual"]]) {
+          if (result[field].state === "invalid") values[column] = escapeSpreadsheetText(result.row[field]);
+          if (result[field].state === "missing") values[column] = "";
+        }
+        if (difference(result) === null) values[6] = "";
+        values[6] = values[6].replace("−", "-");
+        values[1] = escapeSpreadsheetText(values[1]);
+        values[0] = escapeSpreadsheetText(values[0]);
+      }
+      return values;
+    }
+
+    function escapeSpreadsheetText(value) {
+      return /^[=+\-@＝＋－＠\t\r\n]/u.test(value.trimStart()) || /^[\t\r\n]/.test(value) ? "'" + value : value;
+    }
+
+    function exportCsv() {
+      const results = passport.rows.filter(isFilled).map(row => calculate(row));
+      const lines = [
+        ["Лист замеров расхода воздуха"],
+        ...metadata().map(([label, value]) => [label, escapeSpreadsheetText(value)]),
+        ["Допуск", "±8%"], [],
+        tableHeaders, ...results.map(result => resultCells(result, true))
+      ];
+      const totals = summarize(results);
+      lines.push([], ["Итого", "Проект, м³/ч", "Факт, м³/ч", "Откл., %"]);
+      for (const [type, total] of Object.entries(totals)) {
+        lines.push([
+          types[type], flow(total.design, { grouped: false }),
+          flow(total.actual, { grouped: false }), total.comparison?.csv ?? ""
+        ]);
+      }
+      const csv = lines.map(line => line.map(value => '"' + String(value).replaceAll('"', '""') + '"').join(";")).join("\r\n");
+      download(fileName("csv"), "\ufeff" + csv, "text/csv;charset=utf-8");
+      notice("Таблица CSV подготовлена для скачивания.");
+    }
+
+    function addElement(parent, tag, content) {
+      const element = document.createElement(tag);
+      element.textContent = content;
+      parent.append(element);
+      return element;
+    }
+
+    let printQueue = null;
+    let printPrepared = false;
+    let preparingPrint = false;
+
+    function currentPrintItem() {
+      const selectedLayout = byId("layout").value || "1";
+      return {
+        draft: passport,
+        layout: selectedLayout === "custom" ? "1" : selectedLayout,
+        template: selectedLayout === "custom" ? activeTemplate() : null,
+        simulation: demoEnabled() ? demoOffset : null
+      };
+    }
+
+    async function startPrint(queue = null, status = notice) {
+      if (preparingPrint) return;
+      preparingPrint = true;
+      printPrepared = false;
+      printQueue = queue ?? [currentPrintItem()];
+      try {
+        if (printQueue.some(item => item.template || item.draft.schemeAttachment)) {
+          const report = byId("report");
+          report.replaceChildren();
+          for (const [index, item] of printQueue.entries()) {
+            if (item.template) {
+              if (printQueue.length > 1) status("Подготовка печати: " + (index + 1) + " из " + printQueue.length + "…");
+              await renderWordPrint(report, item);
+            } else {
+              renderReport(report, item);
+            }
+          }
+          for (const image of report.querySelectorAll(".print-scheme-page img")) {
+            if (!image.complete) {
+              await new Promise(resolve => {
+                image.addEventListener("load", resolve, { once: true });
+                image.addEventListener("error", resolve, { once: true });
+              });
+            }
+            if (!image.naturalWidth) throw new Error("Не удалось открыть изображение аксонометрии.");
+          }
+          printPrepared = true;
+        }
+        window.print();
+      } catch (error) {
+        printQueue = null;
+        printPrepared = false;
+        status("Не удалось подготовить печать. " + error.message, true);
+      } finally {
+        preparingPrint = false;
+      }
+    }
+
+    function renderPrintQueue() {
+      if (printPrepared) return;
+      const report = byId("report");
+      report.replaceChildren();
+      const queue = printQueue ?? [currentPrintItem()];
+      for (const item of queue) renderReport(report, item);
+    }
+
+    function renderReport(container, { draft, layout, simulation }) {
+      const report = addElement(container, "article", "");
+      report.className = "print-document print-form";
+      report.dataset.layout = layout;
+      const title = {
+        "3": "Паспорт приточной системы",
+        "4": "Паспорт вытяжной системы",
+        "5": "Паспорт приточно-вытяжной системы"
+      };
+      addElement(report, "h1", title[layout] ?? "Паспорт системы вентиляции");
+      const results = draft.rows.filter(isFilled).map(row => calculate(row, simulation?.(row) ?? null));
+      const draftStatus = simulation ? demoTitle : issueStatus(results);
+      if (draftStatus) addElement(report, "p", draftStatus);
+      const standard = layout === "1";
+      if (standard) addElement(report, "h2", "А. Общие данные");
+      const meta = addElement(report, "div", "");
+      if (layout !== "1") meta.className = "print-meta-compact";
+      for (const [label, value] of metadata(draft)) {
+        addElement(meta, "p", label + " — " + (value.trim() || dash));
+      }
+
+      addElement(report, "h2", standard ? "Б. Характеристики оборудования" : "Оборудование системы");
+      const equipment = draft.equipment.filter(item => Object.values(item).some(value => value.trim()));
+      if (equipment.length) {
+        const table = addElement(report, "table", "");
+        const header = table.createTHead().insertRow();
+        for (const [title] of Object.values(equipmentFields)) addElement(header, "th", title);
+        for (const item of equipment) {
+          const row = table.insertRow();
+          for (const key of Object.keys(equipmentFields)) addElement(row, "td", item[key] || dash);
+        }
+      } else {
+        addElement(report, "p", "Сведения об оборудовании не внесены.");
+      }
+
+      addElement(report, "h2", standard ? "В. Расходы воздуха по помещениям" : "Расход воздуха по помещениям");
+      addElement(report, "p", "Рабочий допуск ±8%. Отклонение = (факт − проект) / проект × 100%.");
+      if (!simulation && draft.source.trim()) addElement(report, "p", "Источник факта — " + draft.source.trim());
+
+      if (["3", "4", "5"].includes(layout)) {
+        for (const [index, type] of (layout === "4" ? ["exhaust", "supply"] : ["supply", "exhaust"]).entries()) {
+          const group = results.filter(result => result.row.type === type);
+          if (layout === "5" || index === 0 || group.length) {
+            addElement(report, "h2", types[type]);
+            renderPrintTable(report, group, Boolean(simulation));
+          }
+        }
+      } else {
+        renderPrintTable(report, results, Boolean(simulation));
+      }
+
+      const totals = addElement(report, "div", "");
+      totals.className = "print-totals";
+      for (const [type, total] of Object.entries(summarize(results))) {
+        const line = types[type] + " — проект " + flow(total.design) + (simulation ? " м³/ч, демо " : " м³/ч, факт ") +
+          flow(total.actual) + " м³/ч, отклонение " + (total.comparison?.display ?? dash);
+        addElement(totals, "p", line);
+      }
+      addElement(report, "h2", "Схема системы и замечания");
+      addElement(report, "p", "Схема / приложение — " + (draft.scheme.trim() || draft.schemeAttachment?.name || "____________________________"));
+      addElement(report, "p", "Примечания — " + (draft.remarks.trim() || dash));
+      const signatures = addElement(report, "div", "");
+      signatures.className = "signatures";
+      for (const [field, label] of Object.entries({
+        customer: "Представитель заказчика / наладочной организации",
+        designer: "Представитель проектной организации",
+        installer: "Представитель монтажной организации"
+      })) {
+        addElement(signatures, "p", label + " — __________________   " + (draft[field].trim() || "________________________"));
+      }
+      appendSchemeToPrint(report, draft);
+    }
+
+    function appendSchemeToPrint(report, draft) {
+      const attachment = draft.schemeAttachment;
+      if (!attachment) return;
+      for (const [index, page] of attachment.pages.entries()) {
+        const section = addElement(report, "section", "");
+        section.className = "print-scheme-page";
+        addElement(section, "h2", "Аксонометрическая схема");
+        const caption = [
+          draft.system.trim() ? "Система " + draft.system.trim() : "",
+          attachment.name,
+          attachment.pages.length > 1 ? "Лист " + (index + 1) + " из " + attachment.pages.length : ""
+        ].filter(Boolean).join(" · ");
+        addElement(section, "p", caption);
+        const image = addElement(section, "img", "");
+        image.src = page.data;
+        image.alt = caption;
+        image.width = page.width;
+        image.height = page.height;
+      }
+    }
+
+    function renderPrintTable(report, results, demo) {
+      const table = addElement(report, "table", "");
+      const header = table.createTHead().insertRow();
+      for (const [index, title] of tableHeaders.entries()) {
+        const cell = addElement(header, "th", demo && index === 4 ? "Демо, м³/ч" : title);
+        cell.scope = "col";
+        if (index === 1) cell.className = "sheet-room";
+      }
+      const body = table.createTBody();
+      for (const result of results) {
+        const tr = body.insertRow();
+        const values = resultCells(result);
+        if (demo && result.actual.value !== null) values[4] = "ДЕМО " + values[4];
+        for (const value of values) addElement(tr, "td", value);
+      }
+      if (!results.length) {
+        const cell = addElement(body.insertRow(), "td", "Расходы не внесены.");
+        cell.colSpan = tableHeaders.length;
+      }
+    }
+
+    function hasData() {
+      return passport.schemeAttachment || fields.some(field => passport[field].trim()) || passport.rows.some(isFilled) ||
+        passport.equipment.some(item => Object.values(item).some(value => value.trim()));
+    }
+
+    for (const field of fields) {
+      byId(field).addEventListener("input", event => {
+        passport[field] = event.target.value;
+        if (field === "system") updateAutomaticTypes();
+        storeDraft();
+      });
+    }
+    byId("extra-row-fields").addEventListener("click", event => {
+      setExtraRowFields(event.currentTarget.getAttribute("aria-expanded") !== "true");
+    });
+    byId("add").addEventListener("click", () => {
+      const row = blankRow(passport.system);
+      passport.rows.push(row);
+      appendRow(row, passport.rows.length - 1).querySelector('[data-field="room"]').focus();
+      storeDraft();
+    });
+    byId("add-equipment").addEventListener("click", () => {
+      passport.equipment.push(Object.fromEntries(Object.keys(equipmentFields).map(field => [field, ""])));
+      renderEquipment();
+      byId("equipment").lastElementChild.querySelector("input").focus();
+      storeDraft();
+    });
+    byId("save").addEventListener("click", () => {
+      download(fileName("json"), JSON.stringify(passport, null, 2), "application/json");
+      notice("Файл паспорта подготовлен для скачивания.");
+    });
+    byId("open").addEventListener("click", () => byId("file").click());
+    byId("file").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      let imported;
+      try {
+        imported = readPassport(await file.text());
+      } catch {
+        notice("Не удалось открыть файл. Выберите JSON, сохранённый в этой программе.", true);
+        return;
+      }
+      if (hasData() && !confirm("Открыть файл и заменить текущий черновик?")) return;
+      passport = imported;
+      renderPassport();
+      storeDraft("Паспорт открыт и сохранён как черновик в этом браузере.");
+    });
+    byId("reset").addEventListener("click", () => {
+      if (hasData() && !confirm("Начать новый паспорт и очистить текущий черновик?")) return;
+      passport = blankPassport();
+      renderPassport();
+      storeDraft("Открыт новый паспорт.");
+      byId("system").focus();
+    });
+    byId("csv").addEventListener("click", exportCsv);
+    byId("print").addEventListener("click", () => startPrint());
+    byId("scheme-open").addEventListener("click", () => byId("scheme-file").click());
+    byId("scheme-file").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      if (!file || loadingScheme) return;
+      const draft = passport;
+      loadingScheme = true;
+      renderSchemeFile("Загружаю схему…");
+      let error = "";
+      try {
+        const attachment = await loadSchemeAttachment(file);
+        if (passport === draft) {
+          passport.schemeAttachment = attachment;
+          storeDraft();
+        }
+      } catch (failure) {
+        error = failure.message || "Не удалось открыть схему.";
+      } finally {
+        loadingScheme = false;
+        const currentError = passport === draft ? error : "";
+        renderSchemeFile(currentError, Boolean(currentError));
+      }
+    });
+    byId("scheme-remove").addEventListener("click", () => {
+      passport.schemeAttachment = null;
+      renderSchemeFile();
+      storeDraft();
+    });
+    window.addEventListener("beforeprint", renderPrintQueue);
+    window.addEventListener("afterprint", () => {
+      printQueue = null;
+      printPrepared = false;
+    });
+
+    for (const target of [byId("demo-mode"), byId("batch-demo-mode")]) {
+      for (const [mode, config] of Object.entries(demoModes)) addElement(target, "option", config.label).value = mode;
+      target.value = "full";
+    }
+    for (const target of [byId("demo-order"), byId("batch-demo-order")]) {
+      for (const [order, label] of Object.entries(demoOrders)) addElement(target, "option", label).value = order;
+    }
+    function refreshDemo() {
+      const enabled = demoEnabled();
+      for (const field of ["demo-mode", "demo-order-field", "demo-refresh", "demo-label"]) byId(field).hidden = !enabled;
+      if (enabled) setExtraRowFields(true);
+      refreshDemoRows();
+      refreshSummary();
+      byId("export-word").textContent = enabled ? "Скачать демо Word" : "Скачать паспорт Word";
+      byId("word-quick").textContent = enabled ? "Скачать демо Word" : "Скачать Word";
+    }
+    function refreshDemoDraws() {
+      demoDraws = new WeakMap();
+      refreshDemo();
+    }
+    byId("demo-toggle").addEventListener("change", refreshDemo);
+    byId("demo-mode").addEventListener("change", refreshDemoDraws);
+    byId("demo-order").addEventListener("change", refreshDemo);
+    byId("demo-refresh").addEventListener("click", refreshDemoDraws);
+    byId("batch-demo").addEventListener("change", event => {
+      for (const field of ["batch-demo-mode", "batch-demo-order-field"]) byId(field).hidden = !event.target.checked;
+    });
+
+    renderPassport();
+    notice(loadedNotice || "Черновик хранится в браузере. Для переноса используйте файл паспорта.", Boolean(loadedNotice));
+
+    const themeKey = "pto-ventilation-theme";
+    function applyTheme(dark) {
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      byId("theme").textContent = dark ? "Светлая тема" : "Тёмная тема";
+      byId("theme").setAttribute("aria-pressed", String(dark));
+    }
+    let theme = null;
+    try { theme = localStorage.getItem(themeKey); } catch {}
+    applyTheme(theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+    byId("theme").addEventListener("click", () => {
+      const dark = document.documentElement.dataset.theme !== "dark";
+      applyTheme(dark);
+      try { localStorage.setItem(themeKey, dark ? "dark" : "light"); } catch {}
+    });
+  </script>
+  <!-- SCHEME_WORD -->
+  <!-- WORD_APP -->
+  <!-- SCHEME_BATCH -->
+</body>
+</html>
