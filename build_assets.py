@@ -494,8 +494,7 @@ if __name__ == "__main__":
         make_template(item)
     make_workbook()
     make_quick_workbook()
-    for filename, items in (("ventilation-layouts.zip", LAYOUTS), ("ventilation-5-layouts.zip", LAYOUTS[:5])):
-        with ZipFile(OUTPUT / filename, "w", ZIP_DEFLATED) as archive:
-            for item in items:
-                archive.write(OUTPUT / item["file"], item["file"])
+    with ZipFile(OUTPUT / "ventilation-layouts.zip", "w", ZIP_DEFLATED) as archive:
+        for item in LAYOUTS:
+            archive.write(OUTPUT / item["file"], item["file"])
     write_asset_config()

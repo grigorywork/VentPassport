@@ -68,19 +68,39 @@ for name in packages:
     libraries.append(script("/* " + name + "\n" + license_text + "\n*/\n" + code))
 
 assets = "const assets = " + json.dumps(config, ensure_ascii=False, separators=(",", ":")) + ";\n"
+assets += "const assetBytes = base64 => Uint8Array.from(atob(base64), character => character.charCodeAt(0));\n"
 app = (SOURCE / "app.html").read_text(encoding="utf-8")
+style = (SOURCE / "app.css").read_text(encoding="utf-8")
 font_license = (SOURCE / "fonts/roboto-license.txt").read_text(encoding="utf-8")
 fonts = ["/* " + font_license + " */"]
 for weight, name in [(400, "regular"), (700, "bold")]:
     contents = base64.b64encode((SOURCE / "fonts" / ("roboto-" + name + ".ttf")).read_bytes()).decode("ascii")
     fonts.append('@font-face { font-family: Roboto; font-weight: ' + str(weight) +
                  '; font-display: swap; src: url("data:font/ttf;base64,' + contents + '") format("truetype"); }')
-app = app.replace("/* ROBOTO_FONTS */", "\n".join(fonts))
-app = app.replace("<!-- WORD_LIBRARIES -->", "\n".join(libraries))
-if "<!-- SCHEME_FILES -->" in app:
-    app = app.replace("<!-- SCHEME_FILES -->", scheme_components())
-app = app.replace("<!-- SCHEME_WORD -->", script((SOURCE / "scheme-word.js").read_text(encoding="utf-8")))
-app = app.replace("<!-- WORD_APP -->", script(assets + (SOURCE / "word-app.js").read_text(encoding="utf-8")))
-app = app.replace("<!-- SCHEME_BATCH -->", script((SOURCE / "scheme-batch.js").read_text(encoding="utf-8")))
+style = style.replace("/* ROBOTO_FONTS */", "\n".join(fonts))
+components = {
+    "APP_STYLE": "<style>\n" + style + "</style>",
+    "WORD_LIBRARIES": "\n".join(libraries),
+    "SCHEME_FILES": scheme_components(),
+    "ASSET_DATA": script(assets),
+}
+modules = {
+    "FLOW_CALCULATION": "flow-calculation.js",
+    "PASSPORT_MODEL": "passport-model.js",
+    "APP_MAIN": "app-main.js",
+    "SCHEME_WORD": "scheme-word.js",
+    "WORD_APP": "word-app.js",
+    "PRINT_APP": "print-app.js",
+    "WORKBOOK_IMPORT": "workbook-import.js",
+    "SCHEME_BATCH": "scheme-batch.js",
+    "BATCH_APP": "batch-app.js",
+}
+for name, filename in modules.items():
+    components[name] = script((SOURCE / filename).read_text(encoding="utf-8"))
+for name, contents in components.items():
+    marker = f"<!-- {name} -->"
+    if app.count(marker) != 1:
+        raise ValueError(f"Expected one {marker} in app.html")
+    app = app.replace(marker, contents)
 output = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "ventilation-passport.html"
 output.write_text(app, encoding="utf-8")

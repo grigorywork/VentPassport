@@ -32,10 +32,12 @@
 
 ```bash
 python -m pip install -r requirements.txt
-npm ci
+npm ci --omit=optional
 python build_assets.py
 python bundle.py
 ./windows/build.sh
 ```
 
 Исполняемый файл, HTML и книги Excel появятся в `dist/`. Эти файлы доступны в артефакте запуска GitHub Actions.
+
+Исходники разделены по задачам. `flow-calculation.js` считает расходы и отклонения, `passport-model.js` читает черновики, `workbook-import.js` принимает книги Excel. `word-app.js`, `print-app.js` и `batch-app.js` отвечают за Word, печать и пакетный выпуск. `bundle.py` объединяет модули, оформление и ресурсы в автономный HTML. В Windows поиск и запуск браузеров вынесены в `windows/browser_windows.go`.

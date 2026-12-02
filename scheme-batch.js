@@ -1,6 +1,6 @@
 "use strict";
 
-(() => {
+function createBatchSchemes({ getBatch, isExporting, refreshActions, renderChecklist }) {
   const panel = byId("batch-scheme-panel");
   const open = byId("batch-scheme-open");
   const input = byId("batch-scheme-file");
@@ -14,6 +14,7 @@
   }
 
   function refresh() {
+    const batch = getBatch();
     if (visibleBatch !== batch) {
       visibleBatch = batch;
       pendingLoad = null;
@@ -22,7 +23,7 @@
 
     const available = Boolean(batch?.length);
     const loading = Boolean(pendingLoad);
-    const exporting = !byId("batch-progress").hidden;
+    const exporting = isExporting();
     const attached = available && batch.some(item => item.draft.schemeAttachment);
     panel.hidden = !available;
     panel.setAttribute("aria-busy", String(loading));
@@ -30,7 +31,7 @@
     input.disabled = open.disabled;
     clear.hidden = !attached;
     clear.disabled = !attached || loading || exporting;
-    refreshBatchActions();
+    refreshActions();
   }
 
   function matchingKey(value) {
@@ -85,7 +86,7 @@
     const load = {};
     pendingLoad = load;
     refresh();
-    const isCurrent = () => pendingLoad === load && batch === sourceBatch;
+    const isCurrent = () => pendingLoad === load && getBatch() === sourceBatch;
 
     try {
       const issues = [];
@@ -117,7 +118,7 @@
       ];
       if (issues.length > 10) lines.push("Других сообщений: " + (issues.length - 10) + ".");
       report(lines.join("\n"), issues.length > 0);
-      if (loaded.length) renderBatchChecklist();
+      if (loaded.length) renderChecklist();
     } finally {
       if (pendingLoad === load) pendingLoad = null;
       refresh();
@@ -126,7 +127,7 @@
 
   open.addEventListener("click", () => {
     if (open.disabled) return;
-    pickerBatch = batch;
+    pickerBatch = getBatch();
     input.click();
   });
   input.addEventListener("cancel", () => {
@@ -134,6 +135,7 @@
   });
   input.addEventListener("change", async () => {
     const files = Array.from(input.files);
+    const batch = getBatch();
     const sourceBatch = pickerBatch ?? batch;
     pickerBatch = undefined;
     input.value = "";
@@ -143,11 +145,10 @@
   });
   clear.addEventListener("click", () => {
     if (clear.disabled) return;
-    for (const item of batch) item.draft.schemeAttachment = null;
+    for (const item of getBatch()) item.draft.schemeAttachment = null;
     report("Схемы сняты со всех систем.");
-    renderBatchChecklist();
+    renderChecklist();
   });
 
-  globalThis.refreshBatchSchemePanel = refresh;
-  refresh();
-})();
+  return refresh;
+}
