@@ -286,6 +286,11 @@
     dialog .feedback { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
     dialog code { background: var(--surface); border-radius: 3px; padding: 1px 3px; }
     dialog a { color: var(--teal); }
+    #batch-dialog { padding: 0; overflow: hidden; }
+    #batch-dialog[open] { display: flex; flex-direction: column; }
+    .batch-dialog-content { min-height: 0; overflow: auto; padding: 22px 22px 14px; }
+    .batch-dialog-footer { flex: 0 0 auto; border-top: 1px solid var(--line); padding: 0 22px 14px; }
+    #batch-current-layout { overflow-wrap: anywhere; margin-bottom: 0; }
     .batch-systems { max-height: 210px; overflow: auto; margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; }
     .batch-systems label { display: flex; align-items: flex-start; gap: 7px; padding: 6px 9px; font-size: .86rem; }
     .batch-systems label + label { border-top: 1px solid var(--line); }
@@ -609,50 +614,56 @@
     </dialog>
 
     <dialog id="batch-dialog" aria-labelledby="batch-title">
-      <h2 id="batch-title">Пакетная выгрузка</h2>
-      <p>В простой книге Excel укажите систему, помещение и проектный расход. Строки с одинаковым обозначением системы попадут в один паспорт.</p>
-      <div class="actions">
-        <button type="button" class="button" id="download-workbook">Скачать книгу Excel</button>
-        <button type="button" class="button" id="pick-workbook">Открыть .xlsx</button>
-        <input type="file" id="workbook-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-      </div>
-      <details class="extra-details">
-        <summary>Расширенная книга и демо</summary>
-        <p>В простой книге дополнительные столбцы раскрываются кнопкой «+». Для оборудования и раздельных кодов систем скачайте расширенную книгу. Название объекта можно указать один раз на главном экране.</p>
-        <button type="button" class="button" id="download-workbook-full">Скачать расширенную книгу</button>
-        <p>Макет берётся из столбца «Макет». Для пустой ячейки используется выбранный в окне «Макеты Word».</p>
-        <label class="dialog-label"><input type="checkbox" id="batch-demo"> Демо-архив со случайными расходами</label>
-        <select class="control" id="batch-demo-mode" aria-label="Режим разброса для демо-архива" hidden></select>
-        <label class="dialog-label" id="batch-demo-order-field" hidden>Порядок отклонений
-          <select class="control" id="batch-demo-order"></select>
-        </label>
-      </details>
-      <p id="batch-feedback" class="feedback" role="status">Книга ещё не загружена.</p>
-      <div class="batch-scheme-panel" id="batch-scheme-panel" hidden>
+      <div class="batch-dialog-content">
+        <h2 id="batch-title">Пакетная выгрузка</h2>
+        <p>В простой книге Excel укажите систему, помещение и проектный расход. Строки с одинаковым обозначением системы попадут в один паспорт.</p>
         <div class="actions">
-          <button type="button" class="button" id="batch-scheme-open">Прикрепить схемы</button>
-          <button type="button" class="text-button" id="batch-scheme-clear" hidden>Убрать все схемы</button>
-          <input type="file" id="batch-scheme-file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" multiple hidden>
+          <button type="button" class="button" id="download-workbook">Скачать книгу Excel</button>
+          <button type="button" class="button" id="pick-workbook">Открыть .xlsx</button>
+          <input type="file" id="workbook-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
         </div>
-        <p>Назовите файлы по системам или кодам из Excel, например П1.pdf. Можно выбрать сразу несколько.</p>
-        <p class="feedback" id="batch-scheme-feedback" role="status"></p>
+        <details class="extra-details">
+          <summary>Расширенная книга и демо</summary>
+          <p>В простой книге дополнительные столбцы раскрываются кнопкой «+». Для оборудования и раздельных кодов систем скачайте расширенную книгу. Название объекта можно указать один раз на главном экране.</p>
+          <button type="button" class="button" id="download-workbook-full">Скачать расширенную книгу</button>
+          <p>Макет берётся из столбца «Макет». Для пустой ячейки используется выбранный в окне «Макеты Word».</p>
+          <label class="dialog-label"><input type="checkbox" id="batch-demo"> Демо-архив со случайными расходами</label>
+          <select class="control" id="batch-demo-mode" aria-label="Режим разброса для демо-архива" hidden></select>
+          <label class="dialog-label" id="batch-demo-order-field" hidden>Порядок отклонений
+            <select class="control" id="batch-demo-order"></select>
+          </label>
+        </details>
+        <p id="batch-feedback" class="feedback" role="status">Книга ещё не загружена.</p>
+        <div class="batch-scheme-panel" id="batch-scheme-panel" hidden>
+          <div class="actions">
+            <button type="button" class="button" id="batch-scheme-open">Прикрепить схемы</button>
+            <button type="button" class="text-button" id="batch-scheme-clear" hidden>Убрать все схемы</button>
+            <input type="file" id="batch-scheme-file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" multiple hidden>
+          </div>
+          <p>Назовите файлы по системам или кодам из Excel, например П1.pdf. Можно выбрать сразу несколько.</p>
+          <p class="feedback" id="batch-scheme-feedback" role="status"></p>
+        </div>
+        <div id="batch-checklist" hidden>
+          <div class="actions">
+            <button type="button" class="button" id="pick-all">Отметить все</button>
+            <button type="button" class="button" id="pick-none">Снять все отметки</button>
+          </div>
+          <label class="dialog-label">Найти систему
+            <input class="control" id="batch-search" type="search" placeholder="Код, система или объект">
+          </label>
+          <div class="batch-systems" id="batch-systems" role="group" aria-label="Системы для печати"></div>
+        </div>
       </div>
-      <div id="batch-checklist" hidden>
+      <div class="batch-dialog-footer">
+        <progress class="batch-progress" id="batch-progress" aria-label="Готовность архива" hidden></progress>
         <div class="actions">
-          <button type="button" class="button" id="pick-all">Отметить все</button>
-          <button type="button" class="button" id="pick-none">Снять все отметки</button>
+          <button type="button" class="button primary" id="export-batch" disabled>Скачать ZIP с паспортами</button>
+          <button type="button" class="button tint" id="print-batch-selected" disabled>Печать выбранных</button>
+          <button type="button" class="button tint" id="print-batch-all" disabled>Печать всех</button>
+          <button type="button" class="button" id="reissue-batch" aria-describedby="batch-current-layout" disabled>Перевыпустить все в текущем макете</button>
+          <form method="dialog"><button class="button">Закрыть</button></form>
         </div>
-        <label class="dialog-label">Найти систему
-          <input class="control" id="batch-search" type="search" placeholder="Код, система или объект">
-        </label>
-        <div class="batch-systems" id="batch-systems" role="group" aria-label="Системы для печати"></div>
-      </div>
-      <progress class="batch-progress" id="batch-progress" aria-label="Готовность архива" hidden></progress>
-      <div class="actions">
-        <button type="button" class="button primary" id="export-batch" disabled>Скачать ZIP с паспортами</button>
-        <button type="button" class="button tint" id="print-batch-selected" disabled>Печать выбранных</button>
-        <button type="button" class="button tint" id="print-batch-all" disabled>Печать всех</button>
-        <form method="dialog"><button class="button">Закрыть</button></form>
+        <p id="batch-current-layout" hidden></p>
       </div>
     </dialog>
   </div>

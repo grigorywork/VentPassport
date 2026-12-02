@@ -56,12 +56,10 @@ func startBrowser(browser, localURL string) error {
 	finished := make(chan error, 1)
 	go func() { finished <- command.Wait() }()
 
-	timer := time.NewTimer(300 * time.Millisecond)
-	defer timer.Stop()
 	select {
 	case err := <-finished:
 		return err
-	case <-timer.C:
+	case <-time.After(300 * time.Millisecond):
 		return nil
 	}
 }

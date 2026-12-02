@@ -30,7 +30,7 @@
     input.disabled = open.disabled;
     clear.hidden = !attached;
     clear.disabled = !attached || loading || exporting;
-    refreshPrintActions();
+    refreshBatchActions();
   }
 
   function matchingKey(value) {
@@ -146,7 +146,6 @@
     for (const item of batch) item.draft.schemeAttachment = null;
     report("Схемы сняты со всех систем.");
     renderBatchChecklist();
-    refresh();
   });
 
   globalThis.refreshBatchSchemePanel = refresh;

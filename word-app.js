@@ -242,8 +242,8 @@ byId("word-quick").addEventListener("click", exportSingleWord);
 function cellText(cell, rowNumber, sheetName) {
   let value = cell?.value;
   if (value && typeof value === "object" && !(value instanceof Date)) {
-    if (value.error || ("formula" in value && value.result == null) ||
-        ("sharedFormula" in value && value.result == null)) {
+    const hasFormula = "formula" in value || "sharedFormula" in value;
+    if (value.error || (hasFormula && value.result == null)) {
       throw new Error(sheetName + ", строка " + rowNumber + ": ячейка " + cell.address + " содержит ошибку или формулу без сохранённого результата.");
     }
     value = Array.isArray(value.richText) ? value.richText.map(part => part.text).join("") : value.result ?? value.text;
@@ -263,20 +263,27 @@ function sheetRecords(workbook, schema, errors, optional = false) {
     const name = cell.text.trim().replace(/\s+/g, " ").toLowerCase();
     if (name) header.set(name, header.has(name) ? null : index);
   });
-  const columns = Object.entries(schema.headers).map(([field, label]) => [field, label, header.get(label.toLowerCase())]);
-  const missing = columns.filter(([field, , index]) => schema.required.includes(field) && index === undefined);
-  const duplicate = columns.filter(([, , index]) => index === null);
-  if (missing.length || duplicate.length) {
-    if (missing.length) errors.push(schema.name + ": отсутствуют столбцы «" + missing.map(([, label]) => label).join("», «") + "».");
-    if (duplicate.length) errors.push(schema.name + ": повторяются столбцы «" + duplicate.map(([, label]) => label).join("», «") + "».");
-    return [];
+  const columns = Object.entries(schema.headers).map(([field, label]) => ({
+    field, label, index: header.get(label.toLowerCase()),
+  }));
+  const missing = columns.filter(({ field, index }) => schema.required.includes(field) && index === undefined);
+  const duplicate = columns.filter(({ index }) => index === null);
+  if (missing.length) {
+    errors.push(schema.name + ": отсутствуют столбцы «" + missing.map(({ label }) => label).join("», «") + "».");
   }
+  if (duplicate.length) {
+    errors.push(schema.name + ": повторяются столбцы «" + duplicate.map(({ label }) => label).join("», «") + "».");
+  }
+  if (missing.length || duplicate.length) return [];
 
   const records = [];
   sheet.eachRow((row, number) => {
     if (number === 1) return;
     try {
-      const record = Object.fromEntries(columns.map(([field, , index]) => [field, index ? cellText(row.getCell(index), number, schema.name) : ""]));
+      const entries = columns.map(({ field, index }) => [
+        field, index ? cellText(row.getCell(index), number, schema.name) : "",
+      ]);
+      const record = Object.fromEntries(entries);
       if (Object.values(record).some(Boolean)) records.push({ number, record });
     } catch (error) {
       errors.push(error.message);
@@ -290,14 +297,16 @@ function workbookDesign(record) {
   const hasPeople = Boolean(record.people || record.norm);
   const hasVolume = Boolean(record.volume || record.area || record.height || record.rate);
   if (!record.method && !hasPeople && !hasVolume) return "";
-  const method = record.method.toLowerCase();
-  if (method === "люди" || (!method && hasPeople && !hasVolume)) {
-    return formatDecimal(deriveDesign(record, "people"), 6, { grouped: false });
+  const requestedMethod = record.method.toLowerCase();
+  let method;
+  if (requestedMethod === "люди" || (!requestedMethod && hasPeople && !hasVolume)) {
+    method = "people";
+  } else if (requestedMethod === "кратность" || (!requestedMethod && hasVolume && !hasPeople)) {
+    method = "volume";
+  } else {
+    throw new Error("в столбце «Метод расчёта» выберите «Кратность» или «Люди».");
   }
-  if (method === "кратность" || (!method && hasVolume && !hasPeople)) {
-    return formatDecimal(deriveDesign(record, "volume"), 6, { grouped: false });
-  }
-  throw new Error("в столбце «Метод расчёта» выберите «Кратность» или «Люди».");
+  return formatDecimal(deriveDesign(record, method), 6, { grouped: false });
 }
 
 function newWorkbookSystem(code, record) {
@@ -437,26 +446,31 @@ async function parseWorkbook(file, defaultObject = passport.object.trim()) {
     ? readQuickWorkbook(workbook, errors, defaultObject)
     : readFullWorkbook(workbook, errors);
   if (errors.length) {
-    const remaining = errors.length - 12;
-    throw new Error(errors.slice(0, 12).join("\n") + (remaining > 0 ? "\nОсталось исправить ещё строк: " + remaining + "." : ""));
+    const shown = errors.slice(0, 12);
+    const remaining = errors.length - shown.length;
+    throw new Error(shown.join("\n") + (remaining ? "\nОсталось исправить ещё строк: " + remaining + "." : ""));
   }
   return systems;
 }
 
 const batchExport = byId("export-batch");
+const batchReissue = byId("reissue-batch");
 const batchInput = byId("workbook-file");
 const progress = byId("batch-progress");
 const batchList = byId("batch-systems");
+const batchCurrentLayout = byId("batch-current-layout");
 const printSelected = byId("print-batch-selected");
 const printAll = byId("print-batch-all");
 let selectedCodes = new Set();
 
-function refreshPrintActions() {
+function refreshBatchActions() {
   const total = batch?.length ?? 0;
   const busy = byId("batch-scheme-panel").getAttribute("aria-busy") === "true" || !progress.hidden;
   printSelected.disabled = !selectedCodes.size || busy;
   printAll.disabled = !total || busy;
   batchExport.disabled = !total || busy;
+  batchReissue.disabled = batchExport.disabled;
+  batchCurrentLayout.hidden = !total;
   printSelected.textContent = "Печать выбранных (" + selectedCodes.size + ")";
   printAll.textContent = "Печать всех (" + total + ")";
 }
@@ -475,7 +489,7 @@ function renderBatchChecklist() {
     box.addEventListener("change", () => {
       if (box.checked) selectedCodes.add(code);
       else selectedCodes.delete(code);
-      refreshPrintActions();
+      refreshBatchActions();
     });
     addElement(label, "span", title);
     if (draft.schemeAttachment) {
@@ -518,7 +532,10 @@ byId("pick-none").addEventListener("click", () => {
 });
 printSelected.addEventListener("click", () => printFromBatch((batch ?? []).filter(item => selectedCodes.has(item.code))));
 printAll.addEventListener("click", () => printFromBatch(batch ?? []));
-byId("batch-open").addEventListener("click", () => byId("batch-dialog").showModal());
+byId("batch-open").addEventListener("click", () => {
+  batchCurrentLayout.textContent = "Для перевыпуска всех: " + layoutSelect.selectedOptions[0].textContent;
+  byId("batch-dialog").showModal();
+});
 byId("download-workbook").addEventListener("click", () => {
   download("ventilation-quick.xlsx", assetBytes(assets.quickWorkbook), workbookType);
 });
@@ -533,7 +550,6 @@ batchInput.addEventListener("change", async event => {
   batch = null;
   selectedCodes.clear();
   renderBatchChecklist();
-  batchExport.disabled = true;
   byId("pick-workbook").disabled = true;
   feedback("batch-feedback", "Проверяю книгу…");
   try {
@@ -553,11 +569,11 @@ batchInput.addEventListener("change", async event => {
     feedback("batch-feedback", error.message, true);
   } finally {
     byId("pick-workbook").disabled = false;
-    refreshPrintActions();
+    refreshBatchActions();
   }
 });
 
-batchExport.addEventListener("click", async () => {
+async function exportBatch(useCurrentLayout) {
   if (!batch || batchExport.disabled) return;
   byId("pick-workbook").disabled = true;
   progress.hidden = false;
@@ -568,7 +584,6 @@ batchExport.addEventListener("click", async () => {
   try {
     const archive = new PizZip();
     const names = new Set();
-    const templates = new Map();
     const fallback = activeTemplate();
     const makeSimulation = batchDemoSimulation();
     for (const [index, item] of batch.entries()) {
@@ -584,8 +599,7 @@ batchExport.addEventListener("click", async () => {
       let suffix = 2;
       while (names.has(name.toLowerCase())) name = base + " (" + suffix++ + ").docx";
       names.add(name.toLowerCase());
-      if (item.layout && !templates.has(item.layout)) templates.set(item.layout, builtInTemplate(item.layout));
-      const template = templates.get(item.layout) ?? fallback;
+      const template = !useCurrentLayout && item.layout ? builtInTemplate(item.layout) : fallback;
       archive.file((makeSimulation ? "ДЕМО — " : "") + name, generateWord(template, item.draft, makeSimulation?.(item.draft) ?? null));
       progress.value = index + 1;
     }
@@ -600,7 +614,10 @@ batchExport.addEventListener("click", async () => {
     byId("pick-workbook").disabled = false;
     refreshBatchSchemePanel();
   }
-});
+}
+
+batchExport.addEventListener("click", () => exportBatch(false));
+batchReissue.addEventListener("click", () => exportBatch(true));
 
 const calcKeys = ["volume", "area", "height", "rate", "people", "norm"];
 const calcDialog = byId("calc-dialog");
