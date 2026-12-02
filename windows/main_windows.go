@@ -92,10 +92,35 @@ func prepareApplication() (string, error) {
 	if err = staging.Close(); err != nil {
 		return "", err
 	}
-	if err = os.Rename(staging.Name(), destination); err != nil {
+	if err := installPayload(staging.Name(), destination); err != nil {
 		return "", err
 	}
 	return destination, nil
+}
+
+func installPayload(staging, destination string) error {
+	const sharingViolation syscall.Errno = 32
+	const retryInterval = 20 * time.Millisecond
+	const retryWindow = 200 * time.Millisecond
+
+	initialErr := os.Rename(staging, destination)
+	deadline := time.Now().Add(retryWindow)
+	for err := initialErr; err != nil; err = os.Rename(staging, destination) {
+		if existing, readErr := os.ReadFile(destination); readErr == nil && bytes.Equal(existing, payload) {
+			return nil
+		}
+		if !errors.Is(err, syscall.ERROR_ACCESS_DENIED) && !errors.Is(err, sharingViolation) {
+			return initialErr
+		}
+		if time.Until(deadline) <= retryInterval {
+			return initialErr
+		}
+		time.Sleep(retryInterval)
+		if !time.Now().Before(deadline) {
+			return initialErr
+		}
+	}
+	return nil
 }
 
 func fileURL(path string) string {
