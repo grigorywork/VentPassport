@@ -31,6 +31,18 @@ func startBrowser(browser, localURL string) error {
 
 func fileURL(path string) string {
 	slashPath := filepath.ToSlash(filepath.Clean(path))
+	// Extended drive and UNC paths use their regular form in a file URL.
+	if extendedPath, ok := strings.CutPrefix(slashPath, "//?/"); ok {
+		const uncPrefix = "UNC/"
+		if len(extendedPath) >= len(uncPrefix) && strings.EqualFold(extendedPath[:len(uncPrefix)], uncPrefix) {
+			slashPath = "//" + extendedPath[len(uncPrefix):]
+		} else if len(extendedPath) >= 3 && extendedPath[1:3] == ":/" {
+			drive := extendedPath[0]
+			if ('A' <= drive && drive <= 'Z') || ('a' <= drive && drive <= 'z') {
+				slashPath = extendedPath
+			}
+		}
+	}
 	if serverPath, isNetwork := strings.CutPrefix(slashPath, "//"); isNetwork {
 		host, resource, _ := strings.Cut(serverPath, "/")
 		return (&url.URL{Scheme: "file", Host: host, Path: "/" + resource}).String()

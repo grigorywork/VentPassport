@@ -9,6 +9,7 @@
   const relationPart = "word/_rels/document.xml.rels";
   const typesPart = "[Content_Types].xml";
   const emuPerTwip = 635;
+  const largeJpegBytes = 1024 * 1024;
 
   function parseXml(part, path) {
     if (!part) throw new Error("В шаблоне Word не найден служебный файл " + path + ".");
@@ -195,7 +196,9 @@
         || !Number.isSafeInteger(page.height) || page.height < 1) {
       throw new Error("Не удалось вставить лист схемы " + (index + 1) + ".");
     }
-    return { width: page.width, height: page.height, extension: prefix[1].toLowerCase(), data };
+    const padding = Number(data.endsWith("=")) + Number(data.endsWith("=="));
+    const byteLength = data.length * 3 / 4 - padding;
+    return { width: page.width, height: page.height, extension: prefix[1].toLowerCase(), data, byteLength };
   }
 
   function appendSchemeToWord(zip, attachment, system) {
@@ -246,11 +249,16 @@
       });
       body.insertBefore(captionParagraph(node, caption), section);
       body.insertBefore(pictureParagraph(node, spaces.pic, size, relation, nextDrawingId(), nextDrawingId(), name, caption), section);
-      media.push({ path, data: page.data });
+      const options = { base64: true };
+      if (page.extension === "jpeg" && page.byteLength > largeJpegBytes) {
+        // Recompressing large scanned JPEGs costs CPU with little reduction in size.
+        options.compression = "STORE";
+      }
+      media.push({ path, data: page.data, options });
     }
 
     const serializer = new XMLSerializer();
-    for (const image of media) zip.file(image.path, image.data, { base64: true });
+    for (const image of media) zip.file(image.path, image.data, image.options);
     zip.file(documentPart, serializer.serializeToString(document));
     zip.file(relationPart, serializer.serializeToString(relations));
     zip.file(typesPart, serializer.serializeToString(contentTypes));

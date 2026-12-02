@@ -17,6 +17,7 @@ function createBatchSchemes({ getBatch, isExporting, refreshActions, renderCheck
     const batch = getBatch();
     if (visibleBatch !== batch) {
       visibleBatch = batch;
+      pendingLoad?.abort();
       pendingLoad = null;
       report(batch?.length ? "Схемы не прикреплены." : "");
     }
@@ -83,7 +84,8 @@ function createBatchSchemes({ getBatch, isExporting, refreshActions, renderCheck
   }
 
   async function attachFiles(files, sourceBatch) {
-    const load = {};
+    const load = new AbortController();
+    const loader = createSchemeLoader(load.signal);
     pendingLoad = load;
     refresh();
     const isCurrent = () => pendingLoad === load && getBatch() === sourceBatch;
@@ -96,7 +98,7 @@ function createBatchSchemes({ getBatch, isExporting, refreshActions, renderCheck
         if (!isCurrent()) return;
         report("Загружаю схемы: " + (index + 1) + " из " + tasks.length + "…");
         try {
-          const attachment = await loadSchemeAttachment(file);
+          const attachment = await loader.load(file);
           loaded.push({ item, attachment });
         } catch (error) {
           const reason = error instanceof Error ? error.message : "Не удалось открыть файл.";
@@ -120,6 +122,7 @@ function createBatchSchemes({ getBatch, isExporting, refreshActions, renderCheck
       report(lines.join("\n"), issues.length > 0);
       if (loaded.length) renderChecklist();
     } finally {
+      loader.close();
       if (pendingLoad === load) pendingLoad = null;
       refresh();
     }

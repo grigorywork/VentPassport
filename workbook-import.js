@@ -2,17 +2,18 @@
   "use strict";
 
   function createWorkbookParser({
-    Workbook, sheets, quickSheet, layoutIds, fields, rowFields, equipmentFields, types,
+    Workbook, Zip, sheets, quickSheet, layoutIds, fields, rowFields, equipmentFields, types,
     blankPassport, readFields, readFlow, deriveDesign, formatDecimal, defaultFlowType,
   }) {
     const validLayouts = new Set(layoutIds);
     const validLayoutNumbers = Array.from(validLayouts).join(", ");
     const measurementFields = Object.keys(rowFields);
     const equipmentFieldNames = Object.keys(equipmentFields);
+    const identifierFields = new Set(["code", "system", "room", "section"]);
     const quickMeasurementFields = Object.keys(sheets.measurements.headers).filter(field => field !== "code");
     const quickDetailFields = Object.keys(sheets.systems.headers).filter(field => field !== "code" && field !== "system");
 
-    function cellText(cell, rowNumber, sheetName) {
+    function cellText(cell, rowNumber, sheetName, preserveLeadingZeros) {
       let value = cell?.value;
       if (value && typeof value === "object" && !(value instanceof Date)) {
         const hasFormula = "formula" in value || "sharedFormula" in value;
@@ -21,6 +22,13 @@
         }
         value = Array.isArray(value.richText) ? value.richText.map(part => part.text).join("") : value.result ?? value.text;
         if (value?.error) throw new Error(sheetName + ", строка " + rowNumber + ": ошибка в ячейке " + cell.address + ".");
+      }
+      if (preserveLeadingZeros && Number.isSafeInteger(value)) {
+        const format = cell.numFmt ?? "";
+        if (/^0+$/.test(format)) {
+          const padded = String(Math.abs(value)).padStart(format.length, "0");
+          return value < 0 ? "-" + padded : padded;
+        }
       }
       return value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? "").trim();
     }
@@ -37,7 +45,7 @@
         if (name) header.set(name, header.has(name) ? null : index);
       });
       const columns = Object.entries(schema.headers).map(([field, label]) => ({
-        field, label, index: header.get(label.toLowerCase()),
+        field, label, index: header.get(label.toLowerCase()), preserveLeadingZeros: identifierFields.has(field),
       }));
       const missing = columns.filter(({ field, index }) => schema.required.includes(field) && index === undefined);
       const duplicate = columns.filter(({ index }) => index === null);
@@ -53,8 +61,8 @@
       sheet.eachRow((row, number) => {
         if (number === 1) return;
         try {
-          const entries = columns.map(({ field, index }) => [
-            field, index ? cellText(row.getCell(index), number, schema.name) : "",
+          const entries = columns.map(({ field, index, preserveLeadingZeros }) => [
+            field, index ? cellText(row.findCell(index), number, schema.name, preserveLeadingZeros) : "",
           ]);
           const record = Object.fromEntries(entries);
           if (Object.values(record).some(Boolean)) records.push({ number, record });
@@ -203,11 +211,34 @@
       return Array.from(systems.values());
     }
 
+    async function loadWorkbook(file) {
+      const data = await file.arrayBuffer();
+      try {
+        return await new Workbook().xlsx.load(data);
+      } catch (error) {
+        // ExcelJS can fail to resolve the worksheet notes written by other editors.
+        if (!(error instanceof TypeError) || !/\bcomments\b/.test(error.message)) throw error;
+        const copy = new Zip(data);
+        let changed = false;
+        for (const entry of copy.file(/^xl\/worksheets\/_rels\/sheet\d+\.xml\.rels$/)) {
+          const xml = new DOMParser().parseFromString(entry.asText(), "application/xml");
+          const notes = Array.from(xml.getElementsByTagNameNS("*", "Relationship"))
+            .filter(relation => relation.getAttribute("Type")?.endsWith("/comments"));
+          if (!notes.length) continue;
+          notes.forEach(note => note.remove());
+          copy.file(entry.name, new XMLSerializer().serializeToString(xml));
+          changed = true;
+        }
+        if (!changed) throw error;
+        return new Workbook().xlsx.load(copy.generate({ type: "uint8array", compression: "DEFLATE" }));
+      }
+    }
+
     async function parseWorkbook(file, defaultObject = "") {
       if (!/\.xlsx$/i.test(file.name)) throw new Error("Выберите книгу Excel .xlsx.");
-      const workbook = new Workbook();
+      let workbook;
       try {
-        await workbook.xlsx.load(await file.arrayBuffer());
+        workbook = await loadWorkbook(file);
       } catch {
         throw new Error("Книга Excel не читается. Сохраните её в формате .xlsx и повторите загрузку.");
       }

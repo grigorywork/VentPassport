@@ -3,15 +3,17 @@
 (() => {
   const workbookType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   const parseWorkbook = createWorkbookParser({
-    Workbook: ExcelJS.Workbook, sheets: assets.sheets, quickSheet: assets.quickSheet,
+    Workbook: ExcelJS.Workbook, Zip: PizZip, sheets: assets.sheets, quickSheet: assets.quickSheet,
     layoutIds: assets.layouts.map(layout => layout.id), fields, rowFields, equipmentFields, types,
     blankPassport, readFields, readFlow, deriveDesign, formatDecimal, defaultFlowType,
   });
   let batch = null;
+  let workbookRequest = null;
 
   const batchExport = byId("export-batch");
   const batchReissue = byId("reissue-batch");
   const batchInput = byId("workbook-file");
+  const pickWorkbook = byId("pick-workbook");
   const progress = byId("batch-progress");
   const batchList = byId("batch-systems");
   const batchCurrentLayout = byId("batch-current-layout");
@@ -21,7 +23,9 @@
 
   function refreshBatchActions() {
     const total = batch?.length ?? 0;
-    const busy = byId("batch-scheme-panel").getAttribute("aria-busy") === "true" || !progress.hidden;
+    const updating = Boolean(workbookRequest) || !progress.hidden;
+    const busy = updating || byId("batch-scheme-panel").getAttribute("aria-busy") === "true";
+    pickWorkbook.disabled = updating;
     printSelected.disabled = !selectedCodes.size || busy;
     printAll.disabled = !total || busy;
     batchExport.disabled = !total || busy;
@@ -29,6 +33,10 @@
     batchCurrentLayout.hidden = !total;
     printSelected.textContent = "Печать выбранных (" + selectedCodes.size + ")";
     printAll.textContent = "Печать всех (" + total + ")";
+  }
+
+  function refreshBatchLayoutLabel() {
+    batchCurrentLayout.textContent = "Для перевыпуска всех: " + currentLayoutLabel();
   }
 
   function renderBatchChecklist() {
@@ -88,28 +96,27 @@
   });
   printSelected.addEventListener("click", () => printFromBatch((batch ?? []).filter(item => selectedCodes.has(item.code))));
   printAll.addEventListener("click", () => printFromBatch(batch ?? []));
-  byId("batch-open").addEventListener("click", () => {
-    batchCurrentLayout.textContent = "Для перевыпуска всех: " + currentLayoutLabel();
-    byId("batch-dialog").showModal();
-  });
+  byId("layout").addEventListener("change", refreshBatchLayoutLabel);
+  byId("batch-open").addEventListener("click", () => byId("batch-dialog").showModal());
   byId("download-workbook").addEventListener("click", () => {
     download("ventilation-quick.xlsx", assetBytes(assets.quickWorkbook), workbookType);
   });
   byId("download-workbook-full").addEventListener("click", () => {
     download("ventilation-batch.xlsx", assetBytes(assets.workbook), workbookType);
   });
-  byId("pick-workbook").addEventListener("click", () => batchInput.click());
+  pickWorkbook.addEventListener("click", () => batchInput.click());
   batchInput.addEventListener("change", async event => {
     const file = event.target.files[0];
     event.target.value = "";
-    if (!file) return;
-    batch = null;
-    selectedCodes.clear();
-    renderBatchChecklist();
-    byId("pick-workbook").disabled = true;
+    if (!file || !progress.hidden) return;
+    const request = {};
+    workbookRequest = request;
+    refreshBatchSchemes();
     feedback("batch-feedback", "Проверяю книгу…");
     try {
-      batch = await parseWorkbook(file, passport.object.trim());
+      const imported = await parseWorkbook(file, passport.object.trim());
+      if (workbookRequest !== request) return;
+      batch = imported;
       selectedCodes = new Set(batch.map(item => item.code));
       byId("batch-search").value = "";
       renderBatchChecklist();
@@ -122,16 +129,19 @@
         (noMeasurements ? " · систем без замеров: " + noMeasurements : "") +
         (drafts ? " · черновиков: " + drafts : "") + ".");
     } catch (error) {
-      feedback("batch-feedback", error.message, true);
+      if (workbookRequest === request) {
+        feedback("batch-feedback", error.message + (batch ? "\nОткрытая книга и схемы сохранены." : ""), true);
+      }
     } finally {
-      byId("pick-workbook").disabled = false;
-      refreshBatchActions();
+      if (workbookRequest === request) {
+        workbookRequest = null;
+        refreshBatchSchemes();
+      }
     }
   });
 
   async function exportBatch(useCurrentLayout) {
     if (!batch || batchExport.disabled) return;
-    byId("pick-workbook").disabled = true;
     progress.hidden = false;
     refreshBatchSchemes();
     progress.max = batch.length;
@@ -167,7 +177,6 @@
       feedback("batch-feedback", (current ? "Ошибка в паспорте «" + current + "». " : "Архив не создан. ") + templateError(error), true);
     } finally {
       progress.hidden = true;
-      byId("pick-workbook").disabled = false;
       refreshBatchSchemes();
     }
   }
@@ -177,9 +186,10 @@
 
   const refreshBatchSchemes = createBatchSchemes({
     getBatch: () => batch,
-    isExporting: () => !progress.hidden,
+    isExporting: () => Boolean(workbookRequest) || !progress.hidden,
     refreshActions: refreshBatchActions,
     renderChecklist: renderBatchChecklist,
   });
+  refreshBatchLayoutLabel();
   refreshBatchSchemes();
 })();

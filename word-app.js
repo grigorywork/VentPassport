@@ -9,6 +9,7 @@ const {
   const layoutsById = new Map(assets.layouts.map(layout => [layout.id, layout]));
   const builtInTemplates = new Map();
   let customTemplate = null;
+  let layoutRevision = 0;
 
   function activeTemplate() {
     const selected = byId("layout").value || assets.defaultLayout;
@@ -179,6 +180,7 @@ const {
 
   refreshLayoutSource();
   layoutSelect.addEventListener("change", () => {
+    layoutRevision += 1;
     feedback("word-feedback", "");
     refreshLayoutSource();
     if (layoutSelect.value !== "custom") {
@@ -196,15 +198,18 @@ const {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file) return;
+    const revision = ++layoutRevision;
     try {
       if (!/\.docx$/i.test(file.name)) throw new Error("Выберите файл .docx.");
       const template = { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+      if (layoutRevision !== revision) return;
       const document = openTemplate(template);
-      const tags = Object.keys(wordData(blankPassport()));
-      if (!tags.some(tag => document.getFullText().includes("{" + tag + "}") || document.getFullText().includes("{#" + tag + "}"))) {
+      const replacements = wordData(blankPassport());
+      const text = document.getFullText();
+      if (!Object.keys(replacements).some(tag => text.includes("{" + tag + "}") || text.includes("{#" + tag + "}"))) {
         throw new Error("В документе отсутствуют поля для подстановки. Возьмите за основу один из встроенных макетов.");
       }
-      document.render(wordData(blankPassport()));
+      document.render(replacements);
       customTemplate = template;
       let option = layoutSelect.querySelector('[value="custom"]');
       if (!option) {
@@ -213,10 +218,12 @@ const {
       }
       option.textContent = "Свой макет · " + file.name;
       layoutSelect.value = "custom";
-      refreshLayoutSource();
+      layoutSelect.dispatchEvent(new Event("change", { bubbles: true }));
       feedback("word-feedback", "Свой макет загружен на время текущего сеанса.");
     } catch (error) {
-      feedback("word-feedback", "Шаблон не открыт. " + templateError(error), true);
+      if (layoutRevision === revision) {
+        feedback("word-feedback", "Шаблон не открыт. " + templateError(error), true);
+      }
     }
   });
   function exportSingleWord() {

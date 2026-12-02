@@ -57,17 +57,22 @@
     return pdfEngine;
   }
 
-  async function withDeadline(operation, milliseconds, message) {
+  async function withDeadline(operation, milliseconds, message, signal) {
     let timer;
+    let abort;
     try {
       return await Promise.race([
         operation,
         new Promise((_, reject) => {
+          abort = () => reject(signal.reason);
+          if (signal?.aborted) abort();
+          else signal?.addEventListener("abort", abort, { once: true });
           timer = setTimeout(() => reject(new SchemeError(message)), milliseconds);
         }),
       ]);
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
     }
   }
 
@@ -117,9 +122,33 @@
     }
   }
 
-  async function renderPdfPage(pdf, number) {
+  async function encodePdfCanvas(canvas, timeoutMessage, signal) {
+    function encode(type, quality) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => {
+          if (blob) resolve(blob);
+          else reject(new SchemeError("Не удалось сохранить изображение чертежа."));
+        }, type, quality);
+      });
+    }
+
+    const [png, jpeg] = await withDeadline(Promise.all([
+      encode("image/png"), encode("image/jpeg", 0.95),
+    ]), 90_000, timeoutMessage, signal);
+    // Compare the eventual data URL lengths and encode only the smaller image.
+    const dataLength = blob => 4 * Math.ceil(blob.size / 3) + blob.type.length;
+    const data = new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.addEventListener("load", () => resolve(reader.result), { once: true });
+      reader.addEventListener("error", () => reject(reader.error), { once: true });
+      reader.readAsDataURL(dataLength(png) <= dataLength(jpeg) ? png : jpeg);
+    });
+    return withDeadline(data, 90_000, timeoutMessage, signal);
+  }
+
+  async function renderPdfPage(pdf, number, signal) {
     const timeoutMessage = "Страница " + number + " обрабатывается слишком долго. Упростите PDF и повторите.";
-    const page = await withDeadline(pdf.getPage(number), 90_000, timeoutMessage);
+    const page = await withDeadline(pdf.getPage(number), 90_000, timeoutMessage, signal);
     let canvas;
     try {
       const original = page.getViewport({ scale: 1 });
@@ -131,27 +160,34 @@
       canvas = newCanvas(viewport.width, viewport.height);
       const rendering = page.render({ canvas, viewport, background: "#ffffff" });
       try {
-        await withDeadline(rendering.promise, 90_000, timeoutMessage);
+        await withDeadline(rendering.promise, 90_000, timeoutMessage, signal);
       } catch (error) {
         rendering.cancel();
         throw error;
       }
 
-      const png = canvas.toDataURL("image/png");
-      const jpeg = canvas.toDataURL("image/jpeg", 0.95);
-      return rasterPage(canvas, png.length <= jpeg.length ? png : jpeg);
+      return rasterPage(canvas, await encodePdfCanvas(canvas, timeoutMessage, signal));
     } finally {
       if (canvas) canvas.width = canvas.height = 0;
       page.cleanup();
     }
   }
 
-  async function loadPdfPages(file) {
+  function closePdfWorker(session) {
+    const worker = session.worker;
+    session.worker = null;
+    worker?.destroy();
+  }
+
+  async function loadPdfPages(file, session) {
+    const { signal } = session;
     const { pdfjs, OfflinePdfData } = await getPdfEngine();
     const data = new Uint8Array(await file.arrayBuffer());
-    const worker = new pdfjs.PDFWorker();
+    signal?.throwIfAborted();
+    const worker = session.worker ??= new pdfjs.PDFWorker();
     let task;
     let pageNumber = 0;
+    let reusable = false;
     try {
       task = pdfjs.getDocument({
         data,
@@ -163,18 +199,19 @@
         enableXfa: false,
         canvasMaxAreaInBytes: 64 * 1024 * 1024,
       });
-      const pdf = await withDeadline(task.promise, 60_000, "PDF слишком долго открывается. Пересохраните файл и повторите.");
+      const pdf = await withDeadline(task.promise, 60_000, "PDF слишком долго открывается. Пересохраните файл и повторите.", signal);
       if (!pdf.numPages) throw new SchemeError("В PDF не найдено страниц.");
       const pages = [];
       let totalEncodedBytes = 0;
       for (pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-        const page = await renderPdfPage(pdf, pageNumber);
+        const page = await renderPdfPage(pdf, pageNumber, signal);
         totalEncodedBytes += page.data.length;
         if (totalEncodedBytes > maximumEncodedBytes) {
           throw new SchemeError("Изображения страниц PDF слишком велики. Уменьшите размер или разрешение PDF и повторите.");
         }
         pages.push(page);
       }
+      reusable = true;
       return pages;
     } catch (error) {
       if (error instanceof SchemeError) throw error;
@@ -184,27 +221,50 @@
       const message = pageNumber ? "Не удалось прочитать страницу " + pageNumber + " PDF." : "Не удалось прочитать PDF.";
       throw new SchemeError(message + " Проверьте файл или пересохраните его.");
     } finally {
-      if (task) {
-        await withDeadline(task.destroy(), 1000, "Истекло время завершения обработки PDF.").catch(() => {});
+      // PDF.js closes the document task separately when the worker was provided by the caller.
+      try {
+        if (task) await withDeadline(task.destroy(), 1000, "Истекло время завершения обработки PDF.");
+      } catch {
+        reusable = false;
       }
-      worker.destroy();
+      if (!reusable) closePdfWorker(session);
     }
   }
 
-  async function loadSchemeAttachment(file) {
+  async function readSchemeAttachment(file, session) {
     if (!file?.size) throw new SchemeError("Файл чертежа пуст.");
     if (file.size > maximumFileBytes) {
       throw new SchemeError("Файл чертежа больше 128 МБ. Уменьшите его размер и повторите.");
     }
     try {
       const format = await detectSchemeFormat(file);
-      const pages = format === "application/pdf" ? await loadPdfPages(file) : [await loadImagePage(file, format)];
+      session.signal?.throwIfAborted();
+      const pages = format === "application/pdf" ? await loadPdfPages(file, session) : [await loadImagePage(file, format)];
       return { name: file.name || "Аксонометрия", pages };
     } catch (error) {
+      session.signal?.throwIfAborted();
       if (error instanceof SchemeError) throw error;
       throw new SchemeError("Не удалось прочитать файл чертежа. Выберите его заново.");
     }
   }
 
+  function createSchemeLoader(signal) {
+    const session = { signal, worker: null };
+    return {
+      load: file => readSchemeAttachment(file, session),
+      close: () => closePdfWorker(session),
+    };
+  }
+
+  async function loadSchemeAttachment(file) {
+    const loader = createSchemeLoader();
+    try {
+      return await loader.load(file);
+    } finally {
+      loader.close();
+    }
+  }
+
+  globalThis.createSchemeLoader = createSchemeLoader;
   globalThis.loadSchemeAttachment = loadSchemeAttachment;
 })();
