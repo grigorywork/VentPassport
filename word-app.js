@@ -3,6 +3,9 @@
 const docxType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const workbookType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const layoutKey = "pto-ventilation-layout";
+const layoutsById = new Map(assets.layouts.map(layout => [layout.id, layout]));
+const builtInTemplates = new Map();
+const validLayoutNumbers = assets.layouts.map(layout => layout.id).join(", ");
 const assetBytes = base64 => Uint8Array.from(atob(base64), character => character.charCodeAt(0));
 let customTemplate = null;
 let batch = null;
@@ -14,14 +17,21 @@ function feedback(id, message, error = false) {
 }
 
 function activeTemplate() {
-  const selected = byId("layout").value;
+  const selected = byId("layout").value || assets.defaultLayout;
   return selected === "custom" ? customTemplate : builtInTemplate(selected);
 }
 
 function builtInTemplate(id) {
-  const layout = assets.layouts.find(item => item.id === id);
+  const layout = layoutsById.get(id);
   if (!layout) throw new Error("Неизвестный номер макета: " + id);
-  return { name: layout.file, bytes: assetBytes(layout.data) };
+  if (!builtInTemplates.has(id)) builtInTemplates.set(id, { name: layout.file, bytes: assetBytes(layout.data) });
+  return builtInTemplates.get(id);
+}
+
+function layoutForPrint(id = layoutSelect.value) {
+  const selected = id || assets.defaultLayout;
+  if (selected === "custom") return { layout: assets.defaultLayout, template: customTemplate };
+  return { layout: selected, template: layoutsById.get(selected)?.print_from_word ? builtInTemplate(selected) : null };
 }
 
 function cleanFilename(value) {
@@ -71,15 +81,19 @@ function wordData(draft, simulation = null) {
     .map(item => Object.fromEntries(Object.entries(item).map(([field, value]) => [field, value.trim() || dash])));
   data.equipment_note = data.equipment.length ? "" : "Сведения об оборудовании не внесены.";
   const groups = {
-    fan: /вентилятор/i, motor: /двигател|мотор/i, coil: /нагревател|охладител|калорифер/i,
-    filter: /фильтр|пылегазоулав|пылеулов/i, humidifier: /увлажнител/i
+    fan: /вентилятор/i, motor: /двигател|мотор/i, heater: /нагревател|калорифер/i,
+    cooler: /охладител/i, filter: /фильтр|пылегазоулав|пылеулов/i, humidifier: /увлажнител/i,
+    recovery: /теплоутилизат|рекуперат/i, curtain: /завес/i
   };
-  for (const key of [...Object.keys(groups), "other"]) data["equipment_" + key] = [];
+  const categories = [...Object.keys(groups), "coil", "other", "other_standard"];
+  for (const key of categories) data["equipment_" + key] = [];
   for (const item of data.equipment) {
-    const category = Object.keys(groups).find(key => groups[key].test(item.name)) ?? "other";
+    const category = Object.keys(groups).find(key => groups[key].test(item.name)) ?? "other_standard";
     data["equipment_" + category].push(item);
+    if (category === "heater" || category === "cooler") data.equipment_coil.push(item);
+    if (["recovery", "curtain", "other_standard"].includes(category)) data.equipment_other.push(item);
   }
-  for (const key of [...Object.keys(groups), "other"]) {
+  for (const key of categories) {
     const equipment = "equipment_" + key;
     data[equipment + "_note"] = data[equipment].length ? "" : "Сведения не внесены.";
   }
@@ -144,16 +158,31 @@ function templateError(error) {
 }
 
 const layoutSelect = byId("layout");
-for (const layout of assets.layouts) {
+const defaultLayout = layoutsById.get(assets.defaultLayout);
+for (const layout of [defaultLayout, ...assets.layouts.filter(item => item !== defaultLayout)]) {
   const option = addElement(layoutSelect, "option", layout.id + ". " + layout.name);
   option.value = layout.id;
 }
 try {
   const previous = localStorage.getItem(layoutKey);
-  if (assets.layouts.some(item => item.id === previous)) layoutSelect.value = previous;
+  if (layoutsById.has(previous)) layoutSelect.value = previous;
 } catch {}
+
+function refreshLayoutSource() {
+  const layout = layoutsById.get(layoutSelect.value);
+  const source = byId("layout-source");
+  source.hidden = !layout?.source;
+  if (layout?.source) {
+    const link = byId("layout-source-link");
+    link.href = layout.source;
+    link.textContent = layout.source_label;
+  }
+}
+
+refreshLayoutSource();
 layoutSelect.addEventListener("change", () => {
   feedback("word-feedback", "");
+  refreshLayoutSource();
   if (layoutSelect.value !== "custom") {
     try { localStorage.setItem(layoutKey, layoutSelect.value); } catch {}
   }
@@ -175,7 +204,7 @@ byId("word-file").addEventListener("change", async event => {
     const document = openTemplate(template);
     const tags = Object.keys(wordData(blankPassport()));
     if (!tags.some(tag => document.getFullText().includes("{" + tag + "}") || document.getFullText().includes("{#" + tag + "}"))) {
-      throw new Error("В документе отсутствуют поля для подстановки. Возьмите за основу один из пяти макетов.");
+      throw new Error("В документе отсутствуют поля для подстановки. Возьмите за основу один из встроенных макетов.");
     }
     document.render(wordData(blankPassport()));
     customTemplate = template;
@@ -186,6 +215,7 @@ byId("word-file").addEventListener("change", async event => {
     }
     option.textContent = "Свой макет · " + file.name;
     layoutSelect.value = "custom";
+    refreshLayoutSource();
     feedback("word-feedback", "Свой макет загружен на время текущего сеанса.");
   } catch (error) {
     feedback("word-feedback", "Шаблон не открыт. " + templateError(error), true);
@@ -276,7 +306,7 @@ function newWorkbookSystem(code, record) {
 }
 
 function validWorkbookLayout(layout) {
-  return !layout || assets.layouts.some(item => item.id === layout);
+  return !layout || layoutsById.has(layout);
 }
 
 function importWorkbookMeasurement(system, record, source, errors, defaultType = "") {
@@ -319,7 +349,7 @@ function readFullWorkbook(workbook, errors) {
       continue;
     }
     if (!validWorkbookLayout(record.layout)) {
-      errors.push(source + "макет должен быть числом от 1 до 5.");
+      errors.push(source + "выберите номер макета из списка: " + validLayoutNumbers + ".");
     }
     systems.set(record.code, newWorkbookSystem(record.code, record));
   }
@@ -361,7 +391,7 @@ function readQuickWorkbook(workbook, errors, defaultObject) {
       continue;
     }
     if (!validWorkbookLayout(record.layout)) {
-      errors.push(source + "Макет должен быть числом от 1 до 5.");
+      errors.push(source + "Выберите номер макета из списка: " + validLayoutNumbers + ".");
       continue;
     }
 
@@ -470,12 +500,9 @@ function batchDemoSimulation() {
 
 function printFromBatch(selection) {
   const makeSimulation = batchDemoSimulation();
-  const fallback = layoutSelect.value === "custom" ? "1" : layoutSelect.value;
-  const template = layoutSelect.value === "custom" ? customTemplate : null;
   if (selection.length) startPrint(selection.map(item => ({
+    ...layoutForPrint(item.layout || layoutSelect.value),
     draft: { ...item.draft },
-    layout: item.layout || fallback,
-    template: item.layout ? null : template,
     simulation: makeSimulation?.(item.draft) ?? null
   })), (message, error) => feedback("batch-feedback", message, error));
 }

@@ -15,13 +15,50 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT = ROOT / "dist"
+DEFAULT_LAYOUT = "6"
 LAYOUTS = [
     dict(id="1", name="По присланному образцу", file="01-po-obraztsu.docx", color="2D333B", pale="F1F2F4"),
     dict(id="2", name="Компактный", file="02-kompaktnyi.docx", color="485C91", pale="EEF0FA"),
     dict(id="3", name="Приточная система", file="03-pritochnaya.docx", color="1B6C5A", pale="E8F4EE"),
     dict(id="4", name="Вытяжная система", file="04-vytyazhnaya.docx", color="45516B", pale="ECF0F6"),
     dict(id="5", name="Приточно-вытяжная система", file="05-pritochno-vytyazhnaya.docx", color="414477", pale="EFEDF8"),
+    dict(
+        id="6", name="Паспорт системы вентиляции", file="06-pasport-sistemy-ventilyatsii.docx",
+        color="273B53", pale="EFF3F7",
+        source="https://meganorm.ru/mega_doc/norm_update_01092026/akt_forma/0/sp_73_13330_2016_svod_pravil_vnutrennie.html",
+        source_label="СП 73.13330.2016, приложение Е", print_from_word=True,
+    ),
+    dict(
+        id="7", name="Паспорт наладки вентиляции", file="07-pasport-naladki-ventilyatsii.docx",
+        color="3A554A", pale="EDF4F0",
+        source="https://base.garant.ru/72127956/53f89421bbdaf741eb2d1ecc4ddb4c33/",
+        source_label="ГОСТ 34060-2017, приложение А", print_from_word=True,
+    ),
+    dict(
+        id="8", name="Эксплуатационный паспорт вентиляции", file="08-ekspluatatsionnyi-pasport.docx",
+        color="4C4D66", pale="F0EFF6",
+        source="https://base.garant.ru/71935680/c9c989f1e999992b41b30686f0032f7d/",
+        source_label="СП 336.1325800.2017, приложение Д", print_from_word=True,
+    ),
 ]
+LAYOUT_NUMBERS = ",".join(layout["id"] for layout in LAYOUTS)
+SYSTEM_PASSPORT_EQUIPMENT = (
+    ("Вентилятор", "fan"),
+    ("Электродвигатель", "motor"),
+    ("Воздухонагреватели, включая зональные", "heater"),
+    ("Воздухоохладители", "cooler"),
+    ("Увлажнитель", "humidifier"),
+    ("Теплоутилизатор", "recovery"),
+    ("Воздушно-тепловые завесы", "curtain"),
+    ("Пылегазоулавливающее устройство", "filter"),
+)
+CLASSIC_PASSPORT_EQUIPMENT = (
+    ("Вентилятор", "fan"),
+    ("Электродвигатель", "motor"),
+    ("Воздухонагреватели и воздухоохладители", "coil"),
+    ("Пылегазоулавливающее устройство", "filter"),
+    ("Увлажнитель воздуха", "humidifier"),
+)
 SHEETS = {
     "systems": {
         "name": "Системы",
@@ -147,16 +184,23 @@ def equipment(document, layout, width, section="Оборудование сис�
     text(document, "{" + key + "_note}")
 
 
-def measurements(document, layout, width, key="measurements", kind_column=True):
-    columns = [
-        ("Сечение", "section", .09), ("Помещение / решётка", "room", .21),
-        ("Поток", "type", .09), ("Проект, м³/ч", "design", .105),
-        ("{actual_heading}", "actual", .105), ("Диапазон, м³/ч", "range", .16),
-        ("Откл., %", "delta", .10), ("Результат", "status", .14)
-    ]
-    if not kind_column:
-        columns.pop(2)
-        columns[1] = ("Помещение / решётка", "room", .30)
+def measurements(document, layout, width, key="measurements", kind_column=True, standard=False):
+    if standard:
+        columns = [
+            ("Мерное сечение", "section", .14), ("Помещение / решётка", "room", .30),
+            ("Поток", "type", .12), ("{actual_heading}", "actual", .15),
+            ("Проект, м³/ч", "design", .15), ("Невязка, %", "delta", .14),
+        ]
+    else:
+        columns = [
+            ("Сечение", "section", .09), ("Помещение / решётка", "room", .21),
+            ("Поток", "type", .09), ("Проект, м³/ч", "design", .105),
+            ("{actual_heading}", "actual", .105), ("Диапазон, м³/ч", "range", .16),
+            ("Откл., %", "delta", .10), ("Результат", "status", .14)
+        ]
+        if not kind_column:
+            columns.pop(2)
+            columns[1] = ("Помещение / решётка", "room", .30)
     tags = ["{" + field + "}" for _, field, _ in columns]
     tags[0] = "{#" + key + "}" + tags[0]
     tags[-1] += "{/" + key + "}"
@@ -185,6 +229,37 @@ def signatures(document, layout, width, section, extra_space=False):
         ("Проектная организация", "{designer}", ""),
         ("Монтажная организация", "{installer}", ""),
     ], [width * .47, width * .31, width * .22], layout)
+
+
+def make_standard_passport(document, layout, width):
+    kind = layout["id"]
+    title(document, layout["name"].upper(), "{system}  •  {object}")
+
+    heading(document, "А. Общие сведения" if kind == "8" else "Общие сведения")
+    metadata(document, layout, width, True)
+
+    equipment_heading, prefix, groups, other = {
+        "6": ("Е.1 Характеристики оборудования", "Е.1.", SYSTEM_PASSPORT_EQUIPMENT, "equipment_other_standard"),
+        "7": ("А.1 Характеристики оборудования", "А.1.", CLASSIC_PASSPORT_EQUIPMENT, "equipment_other"),
+        "8": ("Б. Характеристики оборудования", "", CLASSIC_PASSPORT_EQUIPMENT, "equipment_other"),
+    }[kind]
+    heading(document, equipment_heading)
+    for index, (label, key) in enumerate(groups, 1):
+        number = f"{prefix}{index}" if prefix else f"{index}."
+        equipment(document, layout, width, f"{number} {label}", "equipment_" + key, subsection=True)
+    equipment(document, layout, width, "Дополнительное оборудование", other, subsection=True)
+
+    airflow_heading, scheme_heading = {
+        "6": ("Е.2 Расход воздуха по помещениям", "Е.3 Схема системы и подписи"),
+        "7": ("А.2 Расход воздуха по помещениям", "А.3 Схема с местами измерений и подписи"),
+        "8": ("6. Расход воздуха по помещениям", "Схема системы и подписи"),
+    }[kind]
+    heading(document, airflow_heading)
+    measurements(document, layout, width, standard=True)
+    text(document, "{check_summary}")
+    if kind == "7":
+        text(document, "Заключение по результатам наладки __________________________")
+    signatures(document, layout, width, scheme_heading)
 
 
 def make_template(layout):
@@ -270,7 +345,7 @@ def make_template(layout):
         if not supply:
             equipment(document, layout, width)
         signatures(document, layout, width, "Схема, примечания и подписи")
-    else:
+    elif kind == "5":
         title(document, "Паспорт приточно-вытяжной системы", "{system}  •  {object}")
         metadata(document, layout, width, True)
         table(document, [
@@ -285,8 +360,10 @@ def make_template(layout):
         text(document, "{check_summary}")
         equipment(document, layout, width)
         signatures(document, layout, width, "Схема и подписи")
-    document.core_properties.title = "Паспорт вентиляции — " + layout["name"]
-    document.core_properties.subject = "Редактируемый макет для программы ПТО"
+    else:
+        make_standard_passport(document, layout, width)
+    document.core_properties.title = layout["name"] if "source_label" in layout else "Паспорт вентиляции — " + layout["name"]
+    document.core_properties.subject = layout.get("source_label", "Редактируемый макет для программы ПТО")
     document.core_properties.author = "ПТО"
     document.save(OUTPUT / layout["file"])
 
@@ -305,20 +382,22 @@ def make_workbook():
         ["   Второй способ — указать число людей и норму на человека. Впишите норму из вашей документации."],
         ["   При заполненном столбце «Проект» программа берёт готовое значение."],
         ["   Если факт отсутствует, оставьте ячейку пустой. Такой паспорт будет отмечен как черновик."],
-        ["6. В столбце «Макет» укажите номер от 1 до 5. Пустая ячейка использует текущий макет программы."],
+        ["6. В столбце «Макет» выберите номер из списка ниже. Пустая ячейка использует текущий макет программы."],
+        [f"   При первом запуске выбран макет №{DEFAULT_LAYOUT} «Паспорт системы вентиляции»."],
         ["7. Откройте книгу в окне «Пакетная выгрузка» и скачайте ZIP с паспортами Word."],
         [],
         ["Пример. Система: код А-П1, обозначение П1, объект Корпус А, макет 3."],
         ["Пример. Помещение 101, Приток, площадь 20 м², высота 2,5 м, кратность 2 → проект 100 м³/ч."],
         [],
-        ["Номер макета", "Название"],
-        *[[layout["id"], layout["name"]] for layout in LAYOUTS],
+        ["Номер макета", "Название", "Нормативная основа"],
+        *[[layout["id"], layout["name"], layout.get("source_label", "")] for layout in LAYOUTS],
     ]:
         instructions.append(row)
     instructions.column_dimensions["A"].width = 110
     instructions.column_dimensions["B"].width = 35
+    instructions.column_dimensions["C"].width = 42
     legend = next(row for row in instructions.iter_rows() if row[0].value == "Номер макета")
-    for cell in [instructions["A1"], *legend[:2]]:
+    for cell in [instructions["A1"], *legend[:3]]:
         cell.fill = PatternFill("solid", fgColor="485C91")
         cell.font = Font(color="FFFFFF", bold=True, size=12)
     for key, schema in SHEETS.items():
@@ -338,7 +417,7 @@ def make_workbook():
                 dimension.number_format = "dd.mm.yyyy"
         sheet.row_dimensions[1].height = 29
         if key in {"systems", "measurements"}:
-            values = '"1,2,3,4,5"' if key == "systems" else '"Приток,Вытяжка"'
+            values = f'"{LAYOUT_NUMBERS}"' if key == "systems" else '"Приток,Вытяжка"'
             validation = DataValidation(type="list", formula1=values, allow_blank=key == "systems")
             validation.showErrorMessage = True
             validation.errorTitle = "Выберите значение из списка"
@@ -366,7 +445,7 @@ def make_quick_workbook():
     sheet.sheet_format.outlineLevelCol = 1
 
     widths = {"system": 20, "room": 34, "design": 20}
-    selections = {"type": "Приток,Вытяжка", "method": "Кратность,Люди", "layout": "1,2,3,4,5"}
+    selections = {"type": "Приток,Вытяжка", "method": "Кратность,Люди", "layout": LAYOUT_NUMBERS}
     for cell, field in zip(sheet[1], QUICK_COLUMNS):
         primary = cell.column <= len(widths)
         cell.fill = PatternFill("solid", fgColor="485C91" if primary else "68799D")
@@ -383,6 +462,10 @@ def make_quick_workbook():
             column.number_format = "dd.mm.yyyy"
         if field in selections:
             validation = DataValidation(type="list", formula1=f'"{selections[field]}"', allow_blank=True)
+            if field == "layout":
+                validation.showInputMessage = True
+                validation.promptTitle = "Макет Word"
+                validation.prompt = f"Выберите номер формы. При первом запуске выбран №{DEFAULT_LAYOUT}."
             validation.showErrorMessage = True
             validation.errorTitle = "Выберите значение из списка"
             validation.error = "Допустимые значения доступны в раскрывающемся списке."
@@ -393,7 +476,7 @@ def make_quick_workbook():
 
 
 def write_asset_config():
-    config = {"layouts": LAYOUTS, "sheets": SHEETS, "quickSheet": QUICK_SHEET}
+    config = {"layouts": LAYOUTS, "sheets": SHEETS, "quickSheet": QUICK_SHEET, "defaultLayout": DEFAULT_LAYOUT}
     (OUTPUT / "asset_config.json").write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
 
 
@@ -403,7 +486,8 @@ if __name__ == "__main__":
         make_template(item)
     make_workbook()
     make_quick_workbook()
-    with ZipFile(OUTPUT / "ventilation-5-layouts.zip", "w", ZIP_DEFLATED) as archive:
-        for item in LAYOUTS:
-            archive.write(OUTPUT / item["file"], item["file"])
+    for filename, items in (("ventilation-layouts.zip", LAYOUTS), ("ventilation-5-layouts.zip", LAYOUTS[:5])):
+        with ZipFile(OUTPUT / filename, "w", ZIP_DEFLATED) as archive:
+            for item in items:
+                archive.write(OUTPUT / item["file"], item["file"])
     write_asset_config()

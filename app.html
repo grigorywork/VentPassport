@@ -589,6 +589,7 @@
       <label class="dialog-label">Макет паспорта
         <select class="control" id="layout"></select>
       </label>
+      <p id="layout-source" hidden>Адаптированный макет по структуре <a id="layout-source-link" target="_blank" rel="noopener noreferrer"></a>.</p>
       <div class="actions">
         <button type="button" class="button" id="download-template">Скачать макет</button>
         <button type="button" class="button" id="pick-template">Открыть свой .docx</button>
@@ -824,10 +825,11 @@
       const signed = difference < 0n ? -rounded : rounded;
       const displayed = formatDecimal(signed, 2, { digits: 2, signed: true }) + "%";
       const roundedToBoundary = !inTolerance && rounded === tolerance * 100n;
+      const relation = roundedToBoundary ? (difference < 0n ? "< " : "> ") : "";
       return {
         inTolerance,
-        display: roundedToBoundary ? (difference < 0n ? "< " : "> ") + displayed : displayed,
-        csv: formatDecimal(signed, 2, { digits: 2, grouped: false }).replace("−", "-")
+        display: relation + displayed,
+        csv: relation + formatDecimal(signed, 2, { digits: 2, grouped: false }).replace("−", "-")
       };
     }
 
@@ -1235,11 +1237,9 @@
     let preparingPrint = false;
 
     function currentPrintItem() {
-      const selectedLayout = byId("layout").value || "1";
       return {
+        ...layoutForPrint(),
         draft: passport,
-        layout: selectedLayout === "custom" ? "1" : selectedLayout,
-        template: selectedLayout === "custom" ? activeTemplate() : null,
         simulation: demoEnabled() ? demoOffset : null
       };
     }
