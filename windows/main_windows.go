@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -39,13 +40,30 @@ func launch() error {
 
 	localURL := fileURL(htmlPath)
 	for _, browser := range browsers {
-		command := exec.Command(browser, "--app="+localURL)
-		if err = command.Start(); err == nil {
-			_ = command.Process.Release()
+		if err = startBrowser(browser, localURL); err == nil {
 			return nil
 		}
 	}
 	return fmt.Errorf("Не удалось открыть окно приложения в Microsoft Edge или Google Chrome.\n\n%w", err)
+}
+
+func startBrowser(browser, localURL string) error {
+	command := exec.Command(browser, "--app="+localURL)
+	if err := command.Start(); err != nil {
+		return err
+	}
+
+	finished := make(chan error, 1)
+	go func() { finished <- command.Wait() }()
+
+	timer := time.NewTimer(300 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case err := <-finished:
+		return err
+	case <-timer.C:
+		return nil
+	}
 }
 
 func prepareApplication() (string, error) {
