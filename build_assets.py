@@ -223,12 +223,15 @@ def signatures(document, layout, width, section, extra_space=False):
     if extra_space:
         p = text(document, "Место для схемы или ссылки на отдельный лист")
         p.paragraph_format.space_after = Pt(12)
-    table(document, [
+    signatures_table = table(document, [
         ("Представитель", "Ф. И. О.", "Подпись"),
         ("Заказчик / наладочная организация", "{customer}", ""),
         ("Проектная организация", "{designer}", ""),
         ("Монтажная организация", "{installer}", ""),
     ], [width * .47, width * .31, width * .22], layout)
+    for row in signatures_table.rows[:-1]:
+        for cell in row.cells:
+            cell.paragraphs[0].paragraph_format.keep_with_next = True
 
 
 def make_standard_passport(document, layout, width):
@@ -281,10 +284,15 @@ def make_template(layout):
     styles = document.styles
     normal = styles["Normal"]
     family = "Times New Roman" if kind == "1" else "Calibri"
+    directional = kind in {"3", "4"}
     normal.font.name = family
     normal.font.size = Pt(9 if kind == "2" else 10)
     normal.paragraph_format.space_after = Pt(4)
     normal.paragraph_format.line_spacing = 1.02 if kind == "2" else 1.08
+    if directional:
+        normal.font.size = Pt(9.5)
+        normal.paragraph_format.space_after = Pt(2.5)
+        normal.paragraph_format.line_spacing = 1.02
     for style_name, size in [("Title", 19 if kind == "2" else 22), ("Heading 1", 11.5 if kind == "2" else 13)]:
         style = styles[style_name]
         style.font.name = family
